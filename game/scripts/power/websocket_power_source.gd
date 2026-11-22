@@ -191,6 +191,30 @@ func get_hint() -> String:
 	return "BRAK TRENAŻERA"
 
 
+func get_record_tag() -> String:
+	return "trainer"
+
+
+## Powód czekania/pauzy: stan mostka i trenażera, a bez mostka – jak go uruchomić.
+func get_status_text() -> String:
+	var text := describe_connection()
+	if _socket != Socket.OPEN:
+		text += "\n(uruchom mostek bridge/; port zajęty? --bridge-port=8766)"
+	return text
+
+
+## Zdejmuje ERG i nachylenie, wypycha komendy do mostka i zamyka połączenie, żeby trenażer
+## nie został z oporem po wyjściu z wyprawy albo z gry.
+func release() -> void:
+	if _socket == Socket.OPEN:
+		if _erg_target > 0:
+			set_erg_target(0.0)
+		if _grade_set and not is_zero_approx(_grade):
+			set_grade(0.0)
+		_transport.poll()
+	close()
+
+
 func supports_resistance_control() -> bool:
 	return true
 

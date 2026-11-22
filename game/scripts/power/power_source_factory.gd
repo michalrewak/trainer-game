@@ -10,6 +10,17 @@ const KIND_TRAINER := "trainer"
 const TRAINER_SCRIPT := "res://scripts/power/websocket_power_source.gd"
 
 
+## Klucz rekordów źródła danego rodzaju (to samo co PowerSource.get_record_tag()) – dla
+## ekranów, które pokazują rekordy bez tworzenia źródła (garaż).
+static func record_tag(kind: String) -> String:
+	match kind:
+		KIND_TRAINER:
+			return "trainer" if trainer_available() else "pad"
+		KIND_AUTOPILOT:
+			return "auto"
+	return "pad"
+
+
 static func trainer_available() -> bool:
 	return ResourceLoader.exists(TRAINER_SCRIPT)
 

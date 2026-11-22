@@ -270,6 +270,12 @@ func runs() -> Array:
 	return data.get("runs", [])
 
 
+## Czy wyprawa liczy się do rekordów i FTP: pole "sets_records" (PowerSource.sets_records),
+## a w starszych podsumowaniach – źródło inne niż autopilot.
+static func counts_for_records(summary: Dictionary) -> bool:
+	return bool(summary.get("sets_records", str(summary.get("source", "pad")) != "auto"))
+
+
 ## Czy wyprawa o tym identyfikatorze jest już w historii.
 func has_run(run_id: String) -> bool:
 	if run_id == "":
@@ -290,7 +296,7 @@ func record_run(summary: Dictionary, timestamp: String = "") -> bool:
 	# Rekordy: wynik lepszy od zapisanego dla tego samego źródła mocy. Autopilot się nie liczy.
 	var source := str(summary.get("source", "pad"))
 	var broken: Array = []
-	if source != "auto":
+	if counts_for_records(summary):
 		var all: Dictionary = data.get("records", {})
 		var mine: Dictionary = all.get(source, {}) if all.get(source, {}) is Dictionary else {}
 		for key: String in RECORD_NAMES:

@@ -127,6 +127,11 @@ func set_time_mode(mode: String) -> void:
 	_save_settings()
 
 
+## Źródło mocy na wyprawę (rodzaj z ustawień/flag, adres mostka) – kontroler zna tylko PowerSource.
+func create_power_source() -> PowerSource:
+	return PowerSourceFactory.create(power_source_kind(), bridge_url())
+
+
 func set_power_source_kind(kind: String) -> void:
 	settings["power_source"] = kind
 	_save_settings()
@@ -279,13 +284,9 @@ func set_weekly_tss_goal(value: int) -> void:
 
 
 ## Skąd pochodzi moc – do osobnych tabel rekordów ("pad", "trainer", "auto").
+## W trakcie wyprawy źródłem prawdy jest PowerSource.get_record_tag(); to – dla garażu.
 func power_source_tag() -> String:
-	match power_source_kind():
-		PowerSourceFactory.KIND_TRAINER:
-			return "trainer"
-		PowerSourceFactory.KIND_AUTOPILOT:
-			return "auto"
-	return "pad"
+	return PowerSourceFactory.record_tag(power_source_kind())
 
 
 ## Zapisuje wynik wyprawy (ukończonej albo przerwanej) i pokazuje podsumowanie.
@@ -294,7 +295,7 @@ func finish_run(summary: Dictionary) -> void:
 	last_total_before = progress.total_scrap()
 	var saved := _store_run(summary)
 	# Rytuał Progu: nowe FTP z testu (autopilot nie zmienia ustawień gracza).
-	if int(summary.get("new_ftp_w", 0)) > 0 and str(summary.get("source", "")) != "auto":
+	if int(summary.get("new_ftp_w", 0)) > 0 and ProgressStore.counts_for_records(summary):
 		set_ftp_w(float(summary["new_ftp_w"]))
 	last_summary = summary.duplicate()
 	last_summary["saved"] = saved
