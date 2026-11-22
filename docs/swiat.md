@@ -274,8 +274,21 @@ pomiar: `tools/economy.ps1` (raport przejeżdża wyprawy autopilotem dla FTP 150
 | Sufit strat | zderzenie zabiera 15% ładunku, ale najwyżej 120; rabunek najwyżej 90, pocisk i mina najwyżej 50 | z rozbitej skrzyni wysypie się tyle, ile się zmieści; gang w biegu przerzuci kilka worków |
 | Podjazdy | napęd przy małej prędkości liczony od 0,5 m/s (było 2 m/s): poniżej ~120 W pojazd nie staje już na 6% podjeździe | lekkie przełożenie generatora |
 
-Liczby po strojeniu (raport, autopilot, pojazd startowy, FTP 200, jazda 40 min):
-UZUPEŁNIĆ
+Liczby z raportu (2026-11-22, autopilot, 2 ziarna, pojazd startowy; złom netto po stratach):
+
+| Pomiar | Przed | Po |
+|---|---|---|
+| Jazda swobodna 85% FTP, 40 min: FTP 150 / FTP 300 | 2284 / 3493 (×1,53) | 4120 / 4236 (×1,03) |
+| Słodki punkt 3×10: FTP 150 / FTP 300 | 2563 / 5902 (×2,30) | 5198 / 5772 (×1,11) |
+| Wytrzymałość 40: FTP 150 / FTP 300 | 426 / 3533 (×8,3) | 3275 / 3596 (×1,10) |
+| Boss Walec: dokładnie / niedbale (FTP 300) | 6320 / 4736 (×1,33) | 7409 / 4471 (×1,66) |
+| Dochód na godzinę: jazda swobodna / kampania (FTP 200) | ok. 5300 / ok. 4000 | ok. 5800 / 5300 (boss 7000) |
+| Najtańszy moduł / jazda 15 min na FTP 150 | 120 / – | 700 / 1458 |
+| Pełna rozbudowa | 4 h (16 560 złomu, 103 paliwa) | 21 h jazdy swobodnej, 28 h kampanii (163 900 złomu, 845 paliwa) |
+
+Największy udział jednego źródła: 36% (trasa w niedbałej sesji kampanii); w jeździe
+swobodnej najwięcej dają konwoje (20–30%), w kampanii trasa, fracht i boss (po 20–34%).
+Wąskie gardła rozbudowy: złom i praca w kJ (podwozie); paliwa zostaje w nadmiarze.
 
 ### 6. Trening zawsze w 100%
 
