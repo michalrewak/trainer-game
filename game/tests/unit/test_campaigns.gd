@@ -183,7 +183,7 @@ func test_boss_escapes_wounded_when_power_misses_the_band() -> void:
 		t += DT
 	assert_false(boss.defeated, "50% w widełkach to za mało")
 	assert_near(boss.hp, 1.0 - 0.5 / BossFight.KILL_RATIO, 0.03)
-	assert_between(float(boss.partial_scrap()), 100.0, 130.0, "łup za rany: połowa nagrody razy zadane obrażenia")
+	assert_between(float(boss.partial_scrap()), BossFight.REWARD_SCRAP * 0.25, BossFight.REWARD_SCRAP * 0.325, "łup za rany: połowa nagrody razy zadane obrażenia")
 	assert_true(boss.boss.is_alive())
 
 

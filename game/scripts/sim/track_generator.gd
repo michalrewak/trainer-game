@@ -15,8 +15,8 @@ var min_row_gap_m := 30.0
 var min_reaction_s := 2.4
 var row_gap_easy_m := 75.0
 var row_gap_hard_m := 34.0
-var scrap_gap_easy_m := 78.0
-var scrap_gap_hard_m := 56.0
+var scrap_gap_easy_m := 105.0
+var scrap_gap_hard_m := 76.0
 var scrap_spacing_m := 3.5
 var scrap_clearance_m := 6.0
 var big_scrap_chance := 0.18
@@ -26,13 +26,17 @@ var wrecks_enabled := true
 ## Wyłączenie złomu, paliwa i skrzyń (testy, które liczą łup co do sztuki).
 var pickups_enabled := true
 ## Kanister paliwa średnio co tyle metrów (etap 3: druga waluta).
-var fuel_every_m := 420.0
+var fuel_every_m := 700.0
 ## Skrzynia z niespodzianką średnio co tyle metrów.
 var crate_every_m := 600.0
 
 ## Warunki ustawiane przez symulację przed generowaniem kolejnych odcinków.
 var difficulty := 0.0
 var speed_hint_mps := 9.0
+## Rewir według rangi (Economy.distance_scale): mnożnik odstępów między rzędami wraków,
+## złomem, kanistrami i skrzyniami. Silniejszy jeździec jedzie szybciej, więc dostaje
+## rzadszą trasę – na minutę wypada tyle samo.
+var distance_scale := 1.0
 
 var _rng := RandomNumberGenerator.new()
 var _next_id := 1
@@ -77,10 +81,10 @@ func generate_until(distance_m: float) -> Array[TrackItem]:
 		_next_scrap_m += _scrap_gap()
 	while _next_fuel_m < distance_m:
 		_place_fuel(_next_fuel_m, out)
-		_next_fuel_m += fuel_every_m * _rng.randf_range(0.7, 1.3)
+		_next_fuel_m += fuel_every_m * distance_scale * _rng.randf_range(0.7, 1.3)
 	while _next_crate_m < distance_m:
 		_place_single(TrackItem.Kind.CRATE, _next_crate_m, out)
-		_next_crate_m += crate_every_m * _rng.randf_range(0.7, 1.3)
+		_next_crate_m += crate_every_m * distance_scale * _rng.randf_range(0.7, 1.3)
 	_generated_until_m = distance_m
 	out.sort_custom(func(a: TrackItem, b: TrackItem) -> bool: return a.distance_m < b.distance_m)
 	_forget_rows_before(distance_m - 400.0)
@@ -88,13 +92,13 @@ func generate_until(distance_m: float) -> Array[TrackItem]:
 
 
 func _row_gap() -> float:
-	var mean := lerpf(row_gap_easy_m, row_gap_hard_m, clampf(difficulty, 0.0, 1.0))
+	var mean := lerpf(row_gap_easy_m, row_gap_hard_m, clampf(difficulty, 0.0, 1.0)) * distance_scale
 	var gap := mean * _rng.randf_range(0.8, 1.25)
 	return maxf(gap, maxf(min_row_gap_m, speed_hint_mps * min_reaction_s))
 
 
 func _scrap_gap() -> float:
-	var mean := lerpf(scrap_gap_easy_m, scrap_gap_hard_m, clampf(difficulty, 0.0, 1.0))
+	var mean := lerpf(scrap_gap_easy_m, scrap_gap_hard_m, clampf(difficulty, 0.0, 1.0)) * distance_scale
 	return mean * _rng.randf_range(0.7, 1.3)
 
 

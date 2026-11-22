@@ -157,8 +157,9 @@ części, a każda część ma być widoczna na pojeździe i odczuwalna w jeźdz
   pancerz, zawieszenie, generator, kondensatory, dopalacz. Przyczepy nie ciąga się na
   stałe: to tymczasowe zadanie („dowieź łup”) po napadzie.
 - Stan wdrożenia (2026-11-21): podwozie w trzech stopniach (buggy, druga oś, trzecia oś)
-  i 8 modułów po 2–5 poziomów; podwozie wymaga łącznej pracy w kJ (400 i 2000) i
-  ogranicza poziomy modułów. Jest układ napędowy: moc na kołach = moc z nóg ×
+  i 8 modułów po 2–5 poziomów; podwozie wymaga łącznej pracy (4 i 13 godzin na poziomie
+  FTP, przeliczane na kJ od FTP jeźdźca) i ogranicza poziomy modułów. Jest układ napędowy:
+  moc na kołach = moc z nóg ×
   akceleratory (generator, załoga) × dopalacz, a załoga rośnie z każdą przejętą galerą
   (ławki: 2, 4, 6 według podwozia). Do zrobienia: załoga widoczna na pojeździe, części
   z napadów i od bossów.
@@ -255,6 +256,26 @@ Kampania to czterotygodniowy blok treningowy opowiedziany jako pościg za Barone
 
 Stan wdrożenia (2026-11-21): wszystko powyżej działa. Do zrobienia: napady i konwoje
 jako interwały, osobna scena twierdzy na finał.
+
+### 5a. Ekonomia: płaci względny wysiłek
+
+Dochód ma wynikać z tego, jak ciężko jedziesz względem własnego FTP i jak dokładnie
+trzymasz widełki, a nie z bezwzględnych watów. Dwóch jeźdźców o różnym FTP, jadących
+ten sam procent FTP, zarabia podobnie. Silniejszy nadal jedzie dalej i szybciej – waty
+to status – ale nie zgarnia przez to więcej złomu na minutę. Logika: `game/scripts/sim/economy.gd`,
+pomiar: `tools/economy.ps1` (raport przejeżdża wyprawy autopilotem dla FTP 150–300).
+
+| Mechanizm | Jak działa | Uzasadnienie w świecie |
+|---|---|---|
+| Rewir według rangi | odstępy między złomem, kanistrami, skrzyniami i wrakami rosną z prędkością, jaką jeździec ma przy 65% swojego FTP na danym nachyleniu | osada przydziela drogi według rangi: silniejszy jedzie dalej w pustkowie, gdzie leży rzadziej, bliższe drogi zostają dla słabszych |
+| Fracht | przy wjeździe do osady: punkty TSS przejechane w widełkach × stawka × odsetek czasu w widełkach; stawka pełna przy widełkach planu (±5%), ok. 60% przy wyzwaniu, ćwierć w jeździe swobodnej; przerwany kurs bez frachtu | osada płaci za kurs dowieziony według rozkładu; im ciaśniejszy rozkład, tym więcej warta punktualność |
+| Praca na podwozie | wymaganie w godzinach pracy na poziomie FTP (4 h i 13 h), przeliczane na kJ od twojego FTP | ramę dźwiga ten, kto wyjeździł godziny, nie ten, kto ma najcięższe nogi |
+| Zlecenia | nagroda 4 złomu za minutę wyprawy (40–240, „duże” ×2); cel „rozpędź się” to 1,45 × prędkość przy 100% FTP | zleceniodawca płaci za czas w drodze, a poprzeczkę stawia według rangi |
+| Sufit strat | zderzenie zabiera 15% ładunku, ale najwyżej 120; rabunek najwyżej 90, pocisk i mina najwyżej 50 | z rozbitej skrzyni wysypie się tyle, ile się zmieści; gang w biegu przerzuci kilka worków |
+| Podjazdy | napęd przy małej prędkości liczony od 0,5 m/s (było 2 m/s): poniżej ~120 W pojazd nie staje już na 6% podjeździe | lekkie przełożenie generatora |
+
+Liczby po strojeniu (raport, autopilot, pojazd startowy, FTP 200, jazda 40 min):
+UZUPEŁNIĆ
 
 ### 6. Trening zawsze w 100%
 

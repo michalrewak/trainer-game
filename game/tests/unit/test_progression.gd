@@ -25,27 +25,30 @@ func test_catalog_has_chassis_and_eight_modules_with_costs() -> void:
 
 
 func test_buy_deducts_currency_and_raises_level() -> void:
-	var s := _store_with(1000, 10)
+	var c1 := UpgradeCatalog.next_cost(UpgradeCatalog.GENERATOR, 0)
+	var c2 := UpgradeCatalog.next_cost(UpgradeCatalog.GENERATOR, 1)
+	var s := _store_with(int(c1["scrap"]) + int(c2["scrap"]) + 100, int(c2["fuel"]) + 2)
 	assert_true(s.buy(UpgradeCatalog.GENERATOR), "kupno poz. 1")
 	assert_eq(s.upgrade_level(UpgradeCatalog.GENERATOR), 1)
-	assert_eq(s.total_scrap(), 880)
+	assert_eq(s.total_scrap(), int(c2["scrap"]) + 100)
 	assert_true(s.buy(UpgradeCatalog.GENERATOR), "kupno poz. 2 (generator ma wyższy limit na buggy)")
-	assert_eq(s.total_scrap(), 580)
-	assert_eq(s.fuel(), 8)
+	assert_eq(s.total_scrap(), 100)
+	assert_eq(s.fuel(), 2)
 
 
 func test_cannot_buy_without_funds() -> void:
 	var s := _store_with(100, 0)
 	assert_false(s.buy(UpgradeCatalog.GENERATOR), "za mało złomu")
 	assert_eq(s.total_scrap(), 100, "nic nie pobrano")
-	assert_true(s.block_reason(UpgradeCatalog.GENERATOR).contains("20 złomu"), "powód: ile brakuje")
-	var s2 := _store_with(1000, 0)
+	var missing := int(UpgradeCatalog.next_cost(UpgradeCatalog.GENERATOR, 0)["scrap"]) - 100
+	assert_true(s.block_reason(UpgradeCatalog.GENERATOR).contains("%d złomu" % missing), "powód: ile brakuje")
+	var s2 := _store_with(100000, 0)
 	assert_false(s2.buy(UpgradeCatalog.CAPACITOR), "kondensator wymaga paliwa")
 	assert_true(s2.block_reason(UpgradeCatalog.CAPACITOR).contains("paliwa"))
 
 
 func test_small_chassis_limits_module_levels() -> void:
-	var rich := _store_with(100000, 100, 100000)
+	var rich := _store_with(100000, 1000, 100000)
 	for i in 10:
 		rich.buy(UpgradeCatalog.ARMOR)
 	assert_eq(rich.upgrade_level(UpgradeCatalog.ARMOR), 1, "buggy udźwignie pancerz tylko poz. 1")
@@ -62,13 +65,14 @@ func test_small_chassis_limits_module_levels() -> void:
 
 
 func test_chassis_needs_real_work_in_kilojoules() -> void:
-	var s := _store_with(100000, 100, 399)
+	var need := UpgradeCatalog.required_kj(UpgradeCatalog.CHASSIS, 0)
+	var s := _store_with(100000, 1000, need - 1)
 	assert_false(s.buy(UpgradeCatalog.CHASSIS), "samym złomem się nie da")
-	assert_true(s.block_reason(UpgradeCatalog.CHASSIS).contains("400 kJ"))
+	assert_true(s.block_reason(UpgradeCatalog.CHASSIS).contains("%d kJ" % need))
 	var e := Expedition.new(60.0)
 	e.tick(60.0, 200.0, 8.0, 500.0)
 	s.record_run(e.to_summary(true))
-	assert_eq(s.total_energy_kj(), 411, "praca z wyprawy dolicza się do sumy (12 kJ)")
+	assert_eq(s.total_energy_kj(), need - 1 + 12, "praca z wyprawy dolicza się do sumy (12 kJ)")
 	assert_true(s.buy(UpgradeCatalog.CHASSIS), "po wyjeżdżeniu kJ można kupić")
 
 
@@ -87,22 +91,23 @@ func test_old_save_recovers_work_from_run_history() -> void:
 
 
 func test_next_goal_names_what_to_aim_for() -> void:
+	var cheapest := int(UpgradeCatalog.next_cost(UpgradeCatalog.GENERATOR, 0)["scrap"])
 	var poor := _store_with(50, 0)
 	assert_true(poor.next_goal().contains("Generator"), "najtańszy cel: generator (%s)" % poor.next_goal())
-	assert_true(poor.next_goal().contains("70 złomu"), "i ile brakuje (%s)" % poor.next_goal())
-	var ok := _store_with(130, 0)
+	assert_true(poor.next_goal().contains("%d złomu" % (cheapest - 50)), "i ile brakuje (%s)" % poor.next_goal())
+	var ok := _store_with(cheapest + 10, 0)
 	assert_true(ok.next_goal().begins_with("Stać cię na"), ok.next_goal())
 
 
 func test_upgrades_survive_save_and_load() -> void:
-	var s := _store_with(1000, 10)
+	var s := _store_with(int(UpgradeCatalog.next_cost(UpgradeCatalog.GRABBER, 0)["scrap"]) + 100, 10)
 	s.data["upgrades"] = {"trailer": 2}
 	s.buy(UpgradeCatalog.GRABBER)
 	assert_true(s.save_data())
 	var r := ProgressStore.new(s.path)
 	assert_true(r.load_data())
 	assert_eq(r.upgrade_level(UpgradeCatalog.GRABBER), 1)
-	assert_eq(r.fuel(), 9)
+	assert_eq(r.fuel(), 10 - int(UpgradeCatalog.next_cost(UpgradeCatalog.GRABBER, 0)["fuel"]))
 	assert_false((r.data["upgrades"] as Dictionary).has("trailer"), "usunięty moduł znika ze starego zapisu")
 
 

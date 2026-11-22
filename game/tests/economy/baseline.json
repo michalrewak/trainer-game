@@ -1,0 +1,1277 @@
+{
+	"kamp_baza_0_p_150_d": {
+		"compliance": 1.0,
+		"contracts": 1.5,
+		"convoys": 0.0,
+		"distance_km": 2.27814924017303,
+		"ftp_w": 150.0,
+		"fuel": 4.0,
+		"fuel_by": {
+			"track": 4.0
+		},
+		"gross": 426.0,
+		"kj": 259.669518865174,
+		"lost": 0.0,
+		"minutes": 45.0,
+		"raids": 0.0,
+		"scrap": 426.0,
+		"scrap_by": {
+			"combat": 14.0,
+			"contracts": 225.0,
+			"crates": 17.5,
+			"streak": 48.5,
+			"track": 121.0
+		},
+		"tss": 31.358780204016
+	},
+	"kamp_baza_0_p_150_n": {
+		"compliance": 0.651851851851207,
+		"contracts": 2.0,
+		"convoys": 0.0,
+		"distance_km": 4.89526515426118,
+		"ftp_w": 150.0,
+		"fuel": 8.5,
+		"fuel_by": {
+			"contracts": 0.5,
+			"crates": 0.5,
+			"track": 7.5
+		},
+		"gross": 796.0,
+		"kj": 257.544089720485,
+		"lost": 0.0,
+		"minutes": 45.0,
+		"raids": 0.0,
+		"scrap": 796.0,
+		"scrap_by": {
+			"combat": 71.0,
+			"contracts": 300.0,
+			"crates": 38.0,
+			"streak": 131.5,
+			"track": 255.5
+		},
+		"tss": 31.3294994566974
+	},
+	"kamp_baza_0_p_300_d": {
+		"compliance": 1.0,
+		"contracts": 2.5,
+		"convoys": 0.0,
+		"distance_km": 20.1029170937111,
+		"ftp_w": 300.0,
+		"fuel": 37.5,
+		"fuel_by": {
+			"contracts": 0.5,
+			"crates": 5.0,
+			"track": 32.0
+		},
+		"gross": 3533.0,
+		"kj": 519.337683050028,
+		"lost": 0.0,
+		"minutes": 45.0,
+		"raids": 0.0,
+		"scrap": 3533.0,
+		"scrap_by": {
+			"combat": 193.5,
+			"contracts": 375.0,
+			"crates": 180.0,
+			"streak": 1357.0,
+			"track": 1426.5,
+			"wrecks": 1.0
+		},
+		"tss": 31.3590121818238
+	},
+	"kamp_baza_0_p_300_n": {
+		"compliance": 0.651851851851207,
+		"contracts": 2.5,
+		"convoys": 0.0,
+		"distance_km": 20.0625655676021,
+		"ftp_w": 300.0,
+		"fuel": 26.5,
+		"fuel_by": {
+			"contracts": 0.5,
+			"crates": 3.5,
+			"track": 22.5
+		},
+		"gross": 2862.0,
+		"kj": 515.08598169805,
+		"lost": 0.0,
+		"minutes": 45.0,
+		"raids": 0.0,
+		"scrap": 2862.0,
+		"scrap_by": {
+			"combat": 206.5,
+			"contracts": 375.0,
+			"crates": 172.0,
+			"streak": 969.5,
+			"track": 1139.0
+		},
+		"tss": 31.3296098942907
+	},
+	"kamp_kuznia_3_p_150_d": {
+		"compliance": 1.0,
+		"contracts": 2.5,
+		"convoys": 0.0,
+		"distance_km": 10.6407906240825,
+		"ftp_w": 150.0,
+		"fuel": 18.5,
+		"fuel_by": {
+			"contracts": 0.5,
+			"crates": 3.0,
+			"track": 15.0
+		},
+		"gross": 2007.5,
+		"kj": 323.459240016233,
+		"lost": 0.0,
+		"minutes": 48.0,
+		"raids": 0.0,
+		"scrap": 2007.5,
+		"scrap_by": {
+			"combat": 100.0,
+			"contracts": 375.0,
+			"crates": 105.5,
+			"streak": 606.0,
+			"track": 819.5,
+			"wrecks": 1.5
+		},
+		"tss": 59.3233923557653
+	},
+	"kamp_kuznia_3_p_150_n": {
+		"compliance": 0.645833333332552,
+		"contracts": 2.5,
+		"convoys": 0.0,
+		"distance_km": 10.7751528354402,
+		"ftp_w": 150.0,
+		"fuel": 14.5,
+		"fuel_by": {
+			"contracts": 0.5,
+			"crates": 1.5,
+			"track": 12.5
+		},
+		"gross": 1732.0,
+		"kj": 319.99027703293,
+		"lost": 0.0,
+		"minutes": 48.0,
+		"raids": 0.0,
+		"scrap": 1732.0,
+		"scrap_by": {
+			"combat": 132.0,
+			"contracts": 375.0,
+			"crates": 101.5,
+			"streak": 468.0,
+			"track": 655.5
+		},
+		"tss": 59.0853469872175
+	},
+	"kamp_kuznia_3_p_300_d": {
+		"compliance": 1.0,
+		"contracts": 2.5,
+		"convoys": 0.0,
+		"distance_km": 22.1975522585077,
+		"ftp_w": 300.0,
+		"fuel": 45.5,
+		"fuel_by": {
+			"contracts": 0.5,
+			"crates": 6.5,
+			"track": 38.5
+		},
+		"gross": 4363.0,
+		"kj": 646.197980182644,
+		"lost": 0.0,
+		"minutes": 48.0,
+		"raids": 0.0,
+		"scrap": 4363.0,
+		"scrap_by": {
+			"combat": 157.5,
+			"contracts": 375.0,
+			"crates": 210.5,
+			"streak": 1799.5,
+			"track": 1819.0,
+			"wrecks": 1.5
+		},
+		"tss": 59.2869122992871
+	},
+	"kamp_kuznia_3_p_300_n": {
+		"compliance": 0.645833333332552,
+		"contracts": 2.5,
+		"convoys": 0.0,
+		"distance_km": 22.1186165664719,
+		"ftp_w": 300.0,
+		"fuel": 31.5,
+		"fuel_by": {
+			"contracts": 0.5,
+			"crates": 4.0,
+			"track": 27.0
+		},
+		"gross": 3523.0,
+		"kj": 639.257436470335,
+		"lost": 0.0,
+		"minutes": 48.0,
+		"raids": 0.0,
+		"scrap": 3523.0,
+		"scrap_by": {
+			"combat": 160.5,
+			"contracts": 375.0,
+			"crates": 185.0,
+			"streak": 1356.0,
+			"track": 1446.5
+		},
+		"tss": 59.0476705843324
+	},
+	"kamp_prog_0_p_150_d": {
+		"compliance": 1.0,
+		"contracts": 2.5,
+		"convoys": 0.0,
+		"distance_km": 14.9299015277251,
+		"ftp_w": 150.0,
+		"fuel": 25.5,
+		"fuel_by": {
+			"contracts": 0.5,
+			"crates": 3.5,
+			"track": 21.5
+		},
+		"gross": 2562.5,
+		"kj": 411.764195681671,
+		"lost": 0.0,
+		"minutes": 63.0,
+		"raids": 0.0,
+		"scrap": 2562.5,
+		"scrap_by": {
+			"combat": 63.0,
+			"contracts": 375.0,
+			"crates": 166.5,
+			"streak": 780.5,
+			"track": 1177.5
+		},
+		"tss": 63.7379954768783
+	},
+	"kamp_prog_0_p_150_n": {
+		"compliance": 0.661375661374876,
+		"contracts": 2.5,
+		"convoys": 0.0,
+		"distance_km": 14.9269003565861,
+		"ftp_w": 150.0,
+		"fuel": 17.5,
+		"fuel_by": {
+			"contracts": 0.5,
+			"crates": 2.5,
+			"track": 14.5
+		},
+		"gross": 2247.5,
+		"kj": 406.45271965136,
+		"lost": 0.0,
+		"minutes": 63.0,
+		"raids": 0.0,
+		"scrap": 2247.5,
+		"scrap_by": {
+			"combat": 81.0,
+			"contracts": 375.0,
+			"crates": 164.0,
+			"streak": 638.0,
+			"track": 988.5,
+			"wrecks": 1.0
+		},
+		"tss": 63.2631814726808
+	},
+	"kamp_prog_0_p_300_d": {
+		"compliance": 1.0,
+		"contracts": 2.5,
+		"convoys": 0.0,
+		"distance_km": 29.6144379718775,
+		"ftp_w": 300.0,
+		"fuel": 56.5,
+		"fuel_by": {
+			"contracts": 0.5,
+			"crates": 7.0,
+			"track": 49.0
+		},
+		"gross": 5901.5,
+		"kj": 822.626787304536,
+		"lost": 0.0,
+		"minutes": 63.0,
+		"raids": 0.0,
+		"scrap": 5901.5,
+		"scrap_by": {
+			"combat": 154.0,
+			"contracts": 375.0,
+			"crates": 272.0,
+			"streak": 2547.5,
+			"track": 2553.0
+		},
+		"tss": 63.6890371004307
+	},
+	"kamp_prog_0_p_300_n": {
+		"compliance": 0.661375661374876,
+		"contracts": 2.5,
+		"convoys": 0.0,
+		"distance_km": 29.2847455519658,
+		"ftp_w": 300.0,
+		"fuel": 47.0,
+		"fuel_by": {
+			"contracts": 0.5,
+			"crates": 6.5,
+			"track": 40.0
+		},
+		"gross": 4505.0,
+		"kj": 812.009042330599,
+		"lost": 0.0,
+		"minutes": 63.0,
+		"raids": 0.0,
+		"scrap": 4505.0,
+		"scrap_by": {
+			"combat": 166.0,
+			"contracts": 375.0,
+			"crates": 240.5,
+			"streak": 1782.0,
+			"track": 1941.5
+		},
+		"tss": 63.2134996799637
+	},
+	"kamp_prog_11_p_150_d": {
+		"compliance": 0.894276142790287,
+		"contracts": 2.5,
+		"convoys": 0.0,
+		"distance_km": 6.42065410391402,
+		"ftp_w": 150.0,
+		"fuel": 8.5,
+		"fuel_by": {
+			"contracts": 0.5,
+			"crates": 1.0,
+			"track": 7.0
+		},
+		"gross": 1345.5,
+		"kj": 170.261345315348,
+		"lost": 0.0,
+		"minutes": 23.1341666666575,
+		"raids": 0.0,
+		"scrap": 1345.5,
+		"scrap_by": {
+			"combat": 16.0,
+			"contracts": 375.0,
+			"crates": 72.5,
+			"streak": 383.0,
+			"track": 499.0
+		},
+		"tss": 38.3827331813407
+	},
+	"kamp_prog_11_p_150_n": {
+		"compliance": 0.690656565656645,
+		"contracts": 0.0,
+		"convoys": 0.0,
+		"distance_km": 1.34220168267038,
+		"ftp_w": 150.0,
+		"fuel": 1.5,
+		"fuel_by": {
+			"track": 1.5
+		},
+		"gross": 61.0,
+		"kj": 41.266907378128,
+		"lost": 0.0,
+		"minutes": 9.80000000000097,
+		"raids": 0.0,
+		"scrap": 61.0,
+		"scrap_by": {
+			"combat": 9.0,
+			"crates": 5.0,
+			"streak": 6.5,
+			"track": 40.5
+		},
+		"tss": 3.74813383191191
+	},
+	"kamp_prog_11_p_300_d": {
+		"compliance": 0.894276142790287,
+		"contracts": 2.5,
+		"convoys": 0.0,
+		"distance_km": 11.5598120561046,
+		"ftp_w": 300.0,
+		"fuel": 21.5,
+		"fuel_by": {
+			"contracts": 0.5,
+			"crates": 2.5,
+			"track": 18.5
+		},
+		"gross": 2541.0,
+		"kj": 340.45202076357,
+		"lost": 0.0,
+		"minutes": 23.1341666666575,
+		"raids": 0.0,
+		"scrap": 2541.0,
+		"scrap_by": {
+			"combat": 30.5,
+			"contracts": 375.0,
+			"crates": 127.5,
+			"streak": 1006.0,
+			"track": 1001.0,
+			"wrecks": 1.0
+		},
+		"tss": 38.3573816522771
+	},
+	"kamp_prog_11_p_300_n": {
+		"compliance": 0.690656565656645,
+		"contracts": 1.5,
+		"convoys": 0.0,
+		"distance_km": 3.67349898818545,
+		"ftp_w": 300.0,
+		"fuel": 5.0,
+		"fuel_by": {
+			"track": 5.0
+		},
+		"gross": 636.5,
+		"kj": 82.5330812250979,
+		"lost": 0.0,
+		"minutes": 9.80000000000097,
+		"raids": 0.0,
+		"scrap": 636.5,
+		"scrap_by": {
+			"combat": 27.0,
+			"contracts": 225.0,
+			"crates": 47.5,
+			"streak": 128.0,
+			"track": 209.0
+		},
+		"tss": 3.74766199069407
+	},
+	"kamp_prog_5_k_150_d": {
+		"compliance": 1.0,
+		"contracts": 2.5,
+		"convoys": 0.0,
+		"distance_km": 9.74047288505457,
+		"ftp_w": 150.0,
+		"fuel": 19.5,
+		"fuel_by": {
+			"boss": 3.0,
+			"contracts": 0.5,
+			"crates": 1.5,
+			"track": 14.5
+		},
+		"gross": 2223.5,
+		"kj": 260.16322617441,
+		"lost": 0.0,
+		"minutes": 38.0,
+		"raids": 0.0,
+		"scrap": 2223.5,
+		"scrap_by": {
+			"boss": 400.0,
+			"combat": 44.5,
+			"contracts": 375.0,
+			"crates": 102.0,
+			"streak": 536.5,
+			"track": 765.5
+		},
+		"tss": 43.8763035876831
+	},
+	"kamp_prog_5_k_150_n": {
+		"compliance": 0.649122807017328,
+		"contracts": 2.5,
+		"convoys": 0.0,
+		"distance_km": 9.82310451887866,
+		"ftp_w": 150.0,
+		"fuel": 14.0,
+		"fuel_by": {
+			"contracts": 0.5,
+			"crates": 1.5,
+			"track": 12.0
+		},
+		"gross": 1843.5,
+		"kj": 256.313138798771,
+		"lost": 0.0,
+		"minutes": 38.0,
+		"raids": 0.0,
+		"scrap": 1843.5,
+		"scrap_by": {
+			"boss": 159.0,
+			"combat": 64.5,
+			"contracts": 375.0,
+			"crates": 134.0,
+			"streak": 468.0,
+			"track": 643.0
+		},
+		"tss": 43.1613701797887
+	},
+	"kamp_prog_5_k_300_d": {
+		"compliance": 1.0,
+		"contracts": 2.5,
+		"convoys": 0.0,
+		"distance_km": 18.2782203328751,
+		"ftp_w": 300.0,
+		"fuel": 36.5,
+		"fuel_by": {
+			"boss": 3.0,
+			"contracts": 0.5,
+			"crates": 4.0,
+			"track": 29.0
+		},
+		"gross": 4106.0,
+		"kj": 518.646249674115,
+		"lost": 0.0,
+		"minutes": 38.0,
+		"raids": 0.0,
+		"scrap": 4106.0,
+		"scrap_by": {
+			"boss": 400.0,
+			"combat": 106.5,
+			"contracts": 375.0,
+			"crates": 159.5,
+			"streak": 1531.0,
+			"track": 1534.0
+		},
+		"tss": 43.5860747307666
+	},
+	"kamp_prog_5_k_300_n": {
+		"compliance": 0.649122807017328,
+		"contracts": 2.5,
+		"convoys": 0.0,
+		"distance_km": 18.21144562448,
+		"ftp_w": 300.0,
+		"fuel": 30.0,
+		"fuel_by": {
+			"contracts": 0.5,
+			"crates": 2.5,
+			"track": 27.0
+		},
+		"gross": 3080.0,
+		"kj": 510.959784707994,
+		"lost": 0.0,
+		"minutes": 38.0,
+		"raids": 0.0,
+		"scrap": 3080.0,
+		"scrap_by": {
+			"boss": 159.0,
+			"combat": 97.0,
+			"contracts": 375.0,
+			"crates": 143.5,
+			"streak": 1129.5,
+			"track": 1176.0
+		},
+		"tss": 42.8733744114677
+	},
+	"kamp_prog_5_p_150_d": {
+		"compliance": 1.0,
+		"contracts": 2.5,
+		"convoys": 0.0,
+		"distance_km": 14.8886099468411,
+		"ftp_w": 150.0,
+		"fuel": 34.0,
+		"fuel_by": {
+			"boss": 3.0,
+			"contracts": 0.5,
+			"crates": 3.0,
+			"track": 27.5
+		},
+		"gross": 3134.5,
+		"kj": 427.077739562402,
+		"lost": 0.0,
+		"minutes": 62.0,
+		"raids": 0.0,
+		"scrap": 3134.5,
+		"scrap_by": {
+			"boss": 400.0,
+			"combat": 86.5,
+			"contracts": 375.0,
+			"crates": 153.0,
+			"streak": 935.5,
+			"track": 1184.5
+		},
+		"tss": 72.343692747438
+	},
+	"kamp_prog_5_p_150_n": {
+		"compliance": 0.663978494622864,
+		"contracts": 2.5,
+		"convoys": 0.0,
+		"distance_km": 14.8986975634622,
+		"ftp_w": 150.0,
+		"fuel": 20.0,
+		"fuel_by": {
+			"contracts": 0.5,
+			"crates": 2.5,
+			"track": 17.0
+		},
+		"gross": 2298.5,
+		"kj": 422.418216146796,
+		"lost": 0.0,
+		"minutes": 62.0,
+		"raids": 0.0,
+		"scrap": 2298.5,
+		"scrap_by": {
+			"boss": 148.0,
+			"combat": 85.0,
+			"contracts": 375.0,
+			"crates": 147.0,
+			"streak": 598.0,
+			"track": 942.5,
+			"wrecks": 3.0
+		},
+		"tss": 72.5974020926531
+	},
+	"kamp_prog_5_p_300_d": {
+		"compliance": 1.0,
+		"contracts": 2.5,
+		"convoys": 0.0,
+		"distance_km": 29.9285470458482,
+		"ftp_w": 300.0,
+		"fuel": 60.5,
+		"fuel_by": {
+			"boss": 3.0,
+			"contracts": 0.5,
+			"crates": 8.0,
+			"track": 49.0
+		},
+		"gross": 6320.0,
+		"kj": 851.395479712586,
+		"lost": 0.0,
+		"minutes": 62.0,
+		"raids": 0.0,
+		"scrap": 6320.0,
+		"scrap_by": {
+			"boss": 400.0,
+			"combat": 168.0,
+			"contracts": 375.0,
+			"crates": 282.5,
+			"streak": 2554.0,
+			"track": 2539.0,
+			"wrecks": 1.5
+		},
+		"tss": 71.8653573893397
+	},
+	"kamp_prog_5_p_300_n": {
+		"compliance": 0.663978494622864,
+		"contracts": 2.5,
+		"convoys": 0.0,
+		"distance_km": 29.4902539394036,
+		"ftp_w": 300.0,
+		"fuel": 44.0,
+		"fuel_by": {
+			"contracts": 0.5,
+			"crates": 5.5,
+			"track": 38.0
+		},
+		"gross": 4736.0,
+		"kj": 842.103163855167,
+		"lost": 0.0,
+		"minutes": 62.0,
+		"raids": 0.0,
+		"scrap": 4736.0,
+		"scrap_by": {
+			"boss": 148.0,
+			"combat": 177.5,
+			"contracts": 375.0,
+			"crates": 218.0,
+			"streak": 1866.0,
+			"track": 1951.0,
+			"wrecks": 0.5
+		},
+		"tss": 72.1156816214084
+	},
+	"progression": {
+		"first_ride": 1,
+		"hours": 4.0,
+		"rides": 6,
+		"total_cost": 16560.0
+	},
+	"swob85_150_40": {
+		"compliance": -1.0,
+		"contracts": 2.5,
+		"convoys": 5.0,
+		"distance_km": 13.8207005965767,
+		"ftp_w": 150.0,
+		"fuel": 56.5,
+		"fuel_by": {
+			"challenges": 5.0,
+			"contracts": 0.5,
+			"convoys": 23.5,
+			"crates": 2.0,
+			"raids": 3.5,
+			"track": 22.0
+		},
+		"gross": 3964.5,
+		"kj": 324.794923509167,
+		"lost": 1680.5,
+		"minutes": 40.0,
+		"raids": 1.5,
+		"scrap": 2284.0,
+		"scrap_by": {
+			"challenges": 165.0,
+			"combat": 206.5,
+			"contracts": 375.0,
+			"convoys": 1158.0,
+			"crates": 113.0,
+			"raids": 441.5,
+			"streak": 746.0,
+			"track": 755.5,
+			"wrecks": 4.0
+		},
+		"tss": 58.387639904996
+	},
+	"swob85_300_40": {
+		"compliance": -1.0,
+		"contracts": 3.0,
+		"convoys": 6.0,
+		"distance_km": 20.0986129143161,
+		"ftp_w": 300.0,
+		"fuel": 72.5,
+		"fuel_by": {
+			"challenges": 6.0,
+			"contracts": 1.5,
+			"convoys": 28.0,
+			"crates": 2.5,
+			"raids": 3.0,
+			"track": 31.5
+		},
+		"gross": 5229.0,
+		"kj": 648.528535644301,
+		"lost": 1736.5,
+		"minutes": 40.0,
+		"raids": 2.0,
+		"scrap": 3492.5,
+		"scrap_by": {
+			"challenges": 185.0,
+			"combat": 183.0,
+			"contracts": 525.0,
+			"convoys": 1350.0,
+			"crates": 170.0,
+			"raids": 432.5,
+			"streak": 1207.5,
+			"track": 1175.5,
+			"wrecks": 0.5
+		},
+		"tss": 56.5402228750686
+	},
+	"swob_150_20": {
+		"compliance": -1.0,
+		"contracts": 3.0,
+		"convoys": 2.5,
+		"distance_km": 6.50040315175024,
+		"ftp_w": 150.0,
+		"fuel": 26.5,
+		"fuel_by": {
+			"challenges": 3.0,
+			"contracts": 1.5,
+			"convoys": 10.5,
+			"crates": 1.0,
+			"raids": 0.5,
+			"track": 10.0
+		},
+		"gross": 2106.0,
+		"kj": 151.078770419564,
+		"lost": 137.0,
+		"minutes": 20.0,
+		"raids": 0.5,
+		"scrap": 1969.0,
+		"scrap_by": {
+			"challenges": 85.0,
+			"combat": 95.0,
+			"contracts": 525.0,
+			"convoys": 510.0,
+			"crates": 68.5,
+			"raids": 76.0,
+			"streak": 324.0,
+			"track": 419.5,
+			"wrecks": 3.0
+		},
+		"tss": 25.6417609450773
+	},
+	"swob_150_40": {
+		"compliance": -1.0,
+		"contracts": 2.5,
+		"convoys": 4.0,
+		"distance_km": 9.74434765720879,
+		"ftp_w": 150.0,
+		"fuel": 41.5,
+		"fuel_by": {
+			"challenges": 4.0,
+			"contracts": 0.5,
+			"convoys": 18.0,
+			"crates": 1.5,
+			"raids": 1.5,
+			"track": 16.0
+		},
+		"gross": 2741.5,
+		"kj": 296.317027112559,
+		"lost": 556.0,
+		"minutes": 40.0,
+		"raids": 0.5,
+		"scrap": 2185.5,
+		"scrap_by": {
+			"challenges": 125.0,
+			"combat": 140.0,
+			"contracts": 375.0,
+			"convoys": 870.0,
+			"crates": 102.0,
+			"raids": 166.0,
+			"streak": 441.0,
+			"track": 520.5,
+			"wrecks": 2.0
+		},
+		"tss": 49.7018709446693
+	},
+	"swob_150_60": {
+		"compliance": -1.0,
+		"contracts": 2.5,
+		"convoys": 6.0,
+		"distance_km": 13.2900772330294,
+		"ftp_w": 150.0,
+		"fuel": 57.5,
+		"fuel_by": {
+			"challenges": 5.0,
+			"contracts": 0.5,
+			"convoys": 28.0,
+			"crates": 2.5,
+			"raids": 1.5,
+			"track": 20.0
+		},
+		"gross": 3821.5,
+		"kj": 442.370556299295,
+		"lost": 1084.5,
+		"minutes": 60.0,
+		"raids": 1.5,
+		"scrap": 2737.0,
+		"scrap_by": {
+			"challenges": 165.0,
+			"combat": 188.0,
+			"contracts": 375.0,
+			"convoys": 1350.0,
+			"crates": 113.5,
+			"raids": 302.0,
+			"streak": 610.5,
+			"track": 711.5,
+			"wrecks": 6.0
+		},
+		"tss": 73.213498217117
+	},
+	"swob_200_20": {
+		"compliance": -1.0,
+		"contracts": 3.0,
+		"convoys": 2.0,
+		"distance_km": 7.58200078663386,
+		"ftp_w": 200.0,
+		"fuel": 28.0,
+		"fuel_by": {
+			"challenges": 3.0,
+			"contracts": 1.5,
+			"convoys": 8.5,
+			"crates": 2.0,
+			"track": 13.0
+		},
+		"gross": 2048.5,
+		"kj": 194.23356811887,
+		"lost": 287.0,
+		"minutes": 20.0,
+		"raids": 1.0,
+		"scrap": 1761.5,
+		"scrap_by": {
+			"challenges": 85.0,
+			"combat": 92.0,
+			"contracts": 525.0,
+			"convoys": 438.0,
+			"crates": 80.5,
+			"raids": 85.5,
+			"streak": 316.5,
+			"track": 423.5,
+			"wrecks": 2.5
+		},
+		"tss": 24.5697966870108
+	},
+	"swob_200_40": {
+		"compliance": -1.0,
+		"contracts": 3.0,
+		"convoys": 5.5,
+		"distance_km": 15.2149786651083,
+		"ftp_w": 200.0,
+		"fuel": 62.0,
+		"fuel_by": {
+			"challenges": 6.0,
+			"contracts": 1.5,
+			"convoys": 25.5,
+			"crates": 4.5,
+			"raids": 0.5,
+			"track": 24.0
+		},
+		"gross": 3915.5,
+		"kj": 398.289931112809,
+		"lost": 392.5,
+		"minutes": 40.0,
+		"raids": 1.5,
+		"scrap": 3523.0,
+		"scrap_by": {
+			"challenges": 185.0,
+			"combat": 192.5,
+			"contracts": 525.0,
+			"convoys": 1230.0,
+			"crates": 139.5,
+			"raids": 201.5,
+			"streak": 671.0,
+			"track": 764.0,
+			"wrecks": 7.0
+		},
+		"tss": 51.1455435605127
+	},
+	"swob_200_60": {
+		"compliance": -1.0,
+		"contracts": 3.0,
+		"convoys": 8.0,
+		"distance_km": 23.6417583387641,
+		"ftp_w": 200.0,
+		"fuel": 99.5,
+		"fuel_by": {
+			"challenges": 8.0,
+			"contracts": 1.5,
+			"convoys": 38.5,
+			"crates": 2.5,
+			"raids": 4.5,
+			"track": 44.5
+		},
+		"gross": 6127.0,
+		"kj": 609.267336153094,
+		"lost": 1925.0,
+		"minutes": 60.0,
+		"raids": 2.0,
+		"scrap": 4202.0,
+		"scrap_by": {
+			"challenges": 265.0,
+			"combat": 300.0,
+			"contracts": 525.0,
+			"convoys": 1878.0,
+			"crates": 236.0,
+			"raids": 533.5,
+			"streak": 1159.5,
+			"track": 1223.5,
+			"wrecks": 6.5
+		},
+		"tss": 78.6224043482865
+	},
+	"swob_250_20": {
+		"compliance": -1.0,
+		"contracts": 3.0,
+		"convoys": 2.5,
+		"distance_km": 8.81928300481326,
+		"ftp_w": 250.0,
+		"fuel": 34.0,
+		"fuel_by": {
+			"challenges": 3.0,
+			"contracts": 1.5,
+			"convoys": 12.0,
+			"crates": 1.5,
+			"raids": 1.5,
+			"track": 14.5
+		},
+		"gross": 2604.0,
+		"kj": 253.793566994666,
+		"lost": 339.0,
+		"minutes": 20.0,
+		"raids": 1.5,
+		"scrap": 2265.0,
+		"scrap_by": {
+			"challenges": 85.0,
+			"combat": 95.0,
+			"contracts": 525.0,
+			"convoys": 585.0,
+			"crates": 122.0,
+			"raids": 247.0,
+			"streak": 474.0,
+			"track": 470.5,
+			"wrecks": 0.5
+		},
+		"tss": 25.741581752218
+	},
+	"swob_250_40": {
+		"compliance": -1.0,
+		"contracts": 3.0,
+		"convoys": 5.0,
+		"distance_km": 17.5763108991284,
+		"ftp_w": 250.0,
+		"fuel": 62.5,
+		"fuel_by": {
+			"challenges": 6.0,
+			"contracts": 1.5,
+			"convoys": 23.0,
+			"crates": 3.5,
+			"raids": 2.0,
+			"track": 26.5
+		},
+		"gross": 4491.5,
+		"kj": 502.226659998582,
+		"lost": 460.5,
+		"minutes": 40.0,
+		"raids": 2.0,
+		"scrap": 4031.0,
+		"scrap_by": {
+			"challenges": 200.0,
+			"combat": 199.5,
+			"contracts": 525.0,
+			"convoys": 1110.0,
+			"crates": 178.5,
+			"raids": 338.0,
+			"streak": 962.5,
+			"track": 972.5,
+			"wrecks": 5.5
+		},
+		"tss": 50.6925854942323
+	},
+	"swob_250_60": {
+		"compliance": -1.0,
+		"contracts": 3.0,
+		"convoys": 7.5,
+		"distance_km": 26.4576797363318,
+		"ftp_w": 250.0,
+		"fuel": 98.5,
+		"fuel_by": {
+			"challenges": 8.0,
+			"contracts": 1.5,
+			"convoys": 37.0,
+			"crates": 4.0,
+			"raids": 4.0,
+			"track": 44.0
+		},
+		"gross": 7057.5,
+		"kj": 760.700917400443,
+		"lost": 3343.5,
+		"minutes": 60.0,
+		"raids": 5.0,
+		"scrap": 3714.0,
+		"scrap_by": {
+			"challenges": 265.0,
+			"combat": 300.5,
+			"contracts": 525.0,
+			"convoys": 1785.0,
+			"crates": 225.5,
+			"raids": 840.0,
+			"streak": 1645.5,
+			"track": 1463.5,
+			"wrecks": 7.5
+		},
+		"tss": 77.9013187041669
+	},
+	"swob_300_20": {
+		"compliance": -1.0,
+		"contracts": 3.0,
+		"convoys": 2.5,
+		"distance_km": 9.94761946664295,
+		"ftp_w": 300.0,
+		"fuel": 40.0,
+		"fuel_by": {
+			"challenges": 3.0,
+			"contracts": 1.5,
+			"convoys": 11.0,
+			"crates": 2.0,
+			"raids": 3.0,
+			"track": 19.5
+		},
+		"gross": 2900.5,
+		"kj": 310.154726227856,
+		"lost": 1167.0,
+		"minutes": 20.0,
+		"raids": 1.5,
+		"scrap": 1733.5,
+		"scrap_by": {
+			"challenges": 85.0,
+			"combat": 110.0,
+			"contracts": 525.0,
+			"convoys": 558.0,
+			"crates": 137.0,
+			"raids": 389.0,
+			"streak": 590.5,
+			"track": 501.5,
+			"wrecks": 4.5
+		},
+		"tss": 27.017434574221
+	},
+	"swob_300_40": {
+		"compliance": -1.0,
+		"contracts": 3.0,
+		"convoys": 5.0,
+		"distance_km": 19.1003036928338,
+		"ftp_w": 300.0,
+		"fuel": 64.0,
+		"fuel_by": {
+			"challenges": 6.0,
+			"contracts": 1.5,
+			"convoys": 23.0,
+			"crates": 6.0,
+			"raids": 0.5,
+			"track": 27.0
+		},
+		"gross": 4791.0,
+		"kj": 601.304102277221,
+		"lost": 513.5,
+		"minutes": 40.0,
+		"raids": 2.5,
+		"scrap": 4277.5,
+		"scrap_by": {
+			"challenges": 205.0,
+			"combat": 189.5,
+			"contracts": 525.0,
+			"convoys": 1110.0,
+			"crates": 166.0,
+			"raids": 283.5,
+			"streak": 1174.5,
+			"track": 1131.5,
+			"wrecks": 6.0
+		},
+		"tss": 49.9816506709668
+	},
+	"swob_300_60": {
+		"compliance": -1.0,
+		"contracts": 3.0,
+		"convoys": 8.0,
+		"distance_km": 28.9697393997925,
+		"ftp_w": 300.0,
+		"fuel": 108.5,
+		"fuel_by": {
+			"challenges": 8.0,
+			"contracts": 1.5,
+			"convoys": 38.0,
+			"crates": 6.5,
+			"raids": 2.5,
+			"track": 52.0
+		},
+		"gross": 7248.5,
+		"kj": 907.91612471088,
+		"lost": 1624.5,
+		"minutes": 60.0,
+		"raids": 4.0,
+		"scrap": 5624.0,
+		"scrap_by": {
+			"challenges": 280.0,
+			"combat": 304.5,
+			"contracts": 525.0,
+			"convoys": 1830.0,
+			"crates": 233.5,
+			"raids": 653.0,
+			"streak": 1808.0,
+			"track": 1613.5,
+			"wrecks": 1.0
+		},
+		"tss": 76.3114781500192
+	},
+	"swob_full_200_60": {
+		"compliance": -1.0,
+		"contracts": 3.0,
+		"convoys": 8.0,
+		"distance_km": 27.4063271836883,
+		"ftp_w": 200.0,
+		"fuel": 152.5,
+		"fuel_by": {
+			"challenges": 8.0,
+			"contracts": 1.5,
+			"convoys": 65.0,
+			"crates": 7.5,
+			"raids": 1.5,
+			"track": 69.0
+		},
+		"gross": 11320.0,
+		"kj": 579.120434151792,
+		"lost": 0.0,
+		"minutes": 60.0,
+		"raids": 4.0,
+		"scrap": 11320.0,
+		"scrap_by": {
+			"challenges": 300.0,
+			"combat": 399.5,
+			"contracts": 525.0,
+			"convoys": 2970.0,
+			"crates": 328.5,
+			"raids": 738.0,
+			"streak": 3508.0,
+			"track": 2511.0,
+			"wrecks": 40.0
+		},
+		"tss": 69.4560588005055
+	},
+	"swob_niedb_150_40": {
+		"compliance": -1.0,
+		"contracts": 2.5,
+		"convoys": 5.5,
+		"distance_km": 12.5197456580586,
+		"ftp_w": 150.0,
+		"fuel": 48.0,
+		"fuel_by": {
+			"challenges": 2.0,
+			"contracts": 0.5,
+			"convoys": 26.0,
+			"crates": 2.0,
+			"track": 17.5
+		},
+		"gross": 3094.5,
+		"kj": 297.528358696597,
+		"lost": 113.0,
+		"minutes": 40.0,
+		"raids": 0.5,
+		"scrap": 2981.5,
+		"scrap_by": {
+			"challenges": 115.0,
+			"combat": 198.0,
+			"contracts": 375.0,
+			"convoys": 1278.0,
+			"crates": 119.0,
+			"raids": 40.5,
+			"streak": 369.0,
+			"track": 598.0,
+			"wrecks": 2.0
+		},
+		"tss": 51.4389973653178
+	},
+	"swob_niedb_200_40": {
+		"compliance": -1.0,
+		"contracts": 3.0,
+		"convoys": 5.0,
+		"distance_km": 15.5335991797789,
+		"ftp_w": 200.0,
+		"fuel": 53.5,
+		"fuel_by": {
+			"contracts": 1.5,
+			"convoys": 23.5,
+			"crates": 1.5,
+			"raids": 3.0,
+			"track": 24.0
+		},
+		"gross": 3929.5,
+		"kj": 405.501105739358,
+		"lost": 685.5,
+		"minutes": 40.0,
+		"raids": 2.0,
+		"scrap": 3244.0,
+		"scrap_by": {
+			"challenges": 90.0,
+			"combat": 239.0,
+			"contracts": 525.0,
+			"convoys": 1158.0,
+			"crates": 90.0,
+			"raids": 415.5,
+			"streak": 723.5,
+			"track": 681.5,
+			"wrecks": 7.0
+		},
+		"tss": 53.6138447447242
+	},
+	"swob_niedb_300_40": {
+		"compliance": -1.0,
+		"contracts": 3.0,
+		"convoys": 5.5,
+		"distance_km": 19.1897384366107,
+		"ftp_w": 300.0,
+		"fuel": 53.0,
+		"fuel_by": {
+			"contracts": 1.5,
+			"convoys": 25.5,
+			"crates": 2.0,
+			"raids": 1.5,
+			"track": 22.5
+		},
+		"gross": 4224.0,
+		"kj": 595.206456150157,
+		"lost": 1034.5,
+		"minutes": 40.0,
+		"raids": 1.5,
+		"scrap": 3189.5,
+		"scrap_by": {
+			"challenges": 115.0,
+			"combat": 208.0,
+			"contracts": 525.0,
+			"convoys": 1171.5,
+			"crates": 140.5,
+			"raids": 229.0,
+			"streak": 906.0,
+			"track": 928.0,
+			"wrecks": 1.0
+		},
+		"tss": 50.0654554735232
+	}
+}

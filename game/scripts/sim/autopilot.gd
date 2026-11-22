@@ -9,6 +9,8 @@ var scrap_look_ahead_m := 45.0
 var cooldown_s := 0.35
 ## Czy autopilot zjeżdża na osady (testy napadów).
 var take_raids := false
+## Jeździec niedbały (raport ekonomii): taki odsetek złomu i skrzyń autopilot odpuszcza.
+var scrap_skip_ratio := 0.0
 
 var _cooldown := 0.0
 
@@ -60,13 +62,20 @@ func decide(sim: RunSimulation, delta: float) -> int:
 			return signi(best - here)
 		return 0
 	for item in sim.items_between(d + 4.0, d + scrap_look_ahead_m):
-		if (item.is_scrap() or item.is_crate()) and item.lane != here:
+		if (item.is_scrap() or item.is_crate()) and item.lane != here and not skips(item):
 			var dir := signi(item.lane - here)
 			if not _wreck_ahead(sim, here + dir, d, horizon):
 				_cooldown = cooldown_s
 				return dir
 			break
 	return 0
+
+
+## Czy ten obiekt autopilot odpuszcza (deterministycznie po identyfikatorze).
+func skips(item: TrackItem) -> bool:
+	if scrap_skip_ratio <= 0.0:
+		return false
+	return float((item.id * 2654435761) % 1000) < scrap_skip_ratio * 1000.0
 
 
 func _mine_on(sim: RunSimulation, lane: int, d: float) -> bool:

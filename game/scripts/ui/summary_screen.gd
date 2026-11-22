@@ -132,6 +132,8 @@ func _run_panel(s: Dictionary) -> Control:
 		["Paliwo", "+%d" % int(s.get("fuel", 0))],
 		["Skrzynie", str(int(s.get("crates_opened", 0)))],
 	]
+	if int(s.get("fracht", 0)) > 0:
+		stats.append(["Fracht", "+%d (%d%% w widełkach)" % [int(s["fracht"]), int(s.get("punctuality_pct", 0))]])
 	if int(s.get("raids_done", 0)) > 0:
 		stats.append(["Napady", str(int(s.get("raids_done", 0)))])
 	if int(s.get("challenges_completed", 0)) > 0:

@@ -81,7 +81,7 @@ func _init(duration_s: float = 900.0, seed_value: int = 0) -> void:
 	convoys = ConvoyDirector.new(self, seed_value)
 	_rng.seed = seed_value + 5501
 	contracts.completed.connect(_on_contract_completed)
-	contracts.all_completed.connect(func() -> void: expedition.add_fuel(ContractBoard.ALL_DONE_FUEL))
+	contracts.all_completed.connect(func() -> void: expedition.add_fuel(ContractBoard.ALL_DONE_FUEL, Economy.SRC_CONTRACTS))
 	combat.raider_destroyed.connect(func(r: RaiderModel, _dropped: int, _cause: int) -> void:
 		if not r.is_convoy_part():
 			_streak_add(5)
@@ -136,8 +136,8 @@ func set_safe_zone(enabled: bool) -> void:
 ## Nagroda albo kara za wyzwanie trybu wolnego. Porażka ucieczki = gang dogania gracza.
 func _on_challenge_finished(challenge: Dictionary, success: bool) -> void:
 	if success:
-		expedition.add_scrap(int(challenge.get("reward_scrap", 0)))
-		expedition.add_fuel(int(challenge.get("reward_fuel", 0)))
+		expedition.add_scrap(int(challenge.get("reward_scrap", 0)), 1.0, Economy.SRC_CHALLENGES)
+		expedition.add_fuel(int(challenge.get("reward_fuel", 0)), Economy.SRC_CHALLENGES)
 		expedition.challenges_completed += 1
 	elif int(challenge.get("kind", -1)) == ChallengeDirector.Kind.ESCAPE and combat.enabled:
 		combat.spawn_raider(-1)
@@ -184,6 +184,9 @@ func step(delta: float, power_w: float) -> void:
 		_prev_lane = lanes.target_lane
 	invulnerable_left_s = maxf(0.0, invulnerable_left_s - delta)
 	ram_left_s = maxf(0.0, ram_left_s - delta)
+	# Fracht: czas w widełkach celu i punkty TSS (liczone od celu, nie od mocy).
+	var in_band := power_w > 20.0 and combat.band_status(power_w) == TargetBand.Status.IN_BAND
+	expedition.track_band(delta, combat.target_power_w, in_band, Economy.band_precision(combat.target_low_tol, combat.target_high_tol))
 	expedition.tick(delta, power_w, vehicle.speed_mps, vehicle.distance_m)
 	_resolve_contacts(d0, vehicle.distance_m)
 	arrival.step(delta, expedition.time_left_s(), vehicle.distance_m, vehicle.speed_mps)
@@ -201,10 +204,13 @@ func step(delta: float, power_w: float) -> void:
 	convoys.step(delta)
 	vehicle.grade = current_grade()
 	generator.difficulty = expedition.progress()
+	generator.distance_scale = Economy.distance_scale(expedition.metrics.ftp_w, _grade_ahead())
 	generator.speed_hint_mps = maxf(vehicle.speed_mps, 8.0)
 	_refill()
 	_prune()
 	if expedition.finished:
+		# Wjazd do osady: zapłata za kurs według rozkładu.
+		expedition.pay_fracht()
 		finished.emit()
 
 
@@ -214,6 +220,16 @@ func current_grade() -> float:
 		return challenges.grade_percent() / 100.0
 	if course_enabled:
 		return course.grade_at(vehicle.distance_m)
+	return 0.0
+
+
+## Nachylenie tam, gdzie generator właśnie układa trasę (rewir według rangi): podjazd
+## z wyzwania od razu, ukształtowanie trasy – na krawędzi generowania.
+func _grade_ahead() -> float:
+	if challenges.enabled and challenges.grade_percent() > 0.0:
+		return challenges.grade_percent() / 100.0
+	if course_enabled:
+		return course.grade_at(vehicle.distance_m + LOOKAHEAD_M)
 	return 0.0
 
 
@@ -293,13 +309,13 @@ func _resolve_contacts(d0: float, d1: float) -> void:
 			_open_crate(item)
 		elif item.is_fuel():
 			item.consumed = true
-			expedition.add_fuel(item.value)
+			expedition.add_fuel(item.value, Economy.SRC_TRACK)
 			power_train.refill(item.value)
 			_streak_add(2)
 			fuel_collected.emit(item)
 		else:
 			item.consumed = true
-			expedition.add_scrap(item.value, streak.multiplier() if streak_enabled else 1.0)
+			expedition.add_scrap(item.value, streak.multiplier() if streak_enabled else 1.0, _pickup_source(item))
 			_streak_add(2 if item.value > 1 else 1)
 			contracts.add(ContractBoard.Kind.SCRAP, item.value)
 			scrap_collected.emit(item)
@@ -350,6 +366,20 @@ func _spill_scrap(wreck: TrackItem) -> void:
 	add_items(spill)
 
 
+## Skąd pochodzi zebrany kawałek złomu (do raportu ekonomii): po zakresie identyfikatorów
+## obiektów dokładanych w trakcie jazdy, a w czasie napadu – łup z plądrowania.
+func _pickup_source(item: TrackItem) -> String:
+	if item.id >= 4_000_000:
+		return Economy.SRC_WRECKS
+	if item.id >= 3_000_000:
+		return Economy.SRC_CRATES
+	if item.id >= 1_000_000:
+		return Economy.SRC_COMBAT
+	if raids.state == RaidDirector.State.RAIDING:
+		return Economy.SRC_RAIDS
+	return Economy.SRC_TRACK
+
+
 func _streak_add(amount: int) -> void:
 	if streak_enabled:
 		streak.add(amount)
@@ -383,8 +413,8 @@ func _feed_contracts(delta: float, power_w: float) -> void:
 
 
 func _on_contract_completed(c: Dictionary) -> void:
-	expedition.add_scrap(int(c["reward_scrap"]))
-	expedition.add_fuel(int(c["reward_fuel"]))
+	expedition.add_scrap(int(c["reward_scrap"]), 1.0, Economy.SRC_CONTRACTS)
+	expedition.add_fuel(int(c["reward_fuel"]), Economy.SRC_CONTRACTS)
 	expedition.contracts_done += 1
 
 
@@ -406,7 +436,7 @@ func _open_crate(item: TrackItem) -> void:
 	elif roll < 0.65:
 		prize = Prize.FUEL
 		amount = 1
-		expedition.add_fuel(1)
+		expedition.add_fuel(1, Economy.SRC_CRATES)
 		power_train.refill(1)
 	elif roll < 0.85:
 		prize = Prize.CHARGE
@@ -414,7 +444,7 @@ func _open_crate(item: TrackItem) -> void:
 		power_train.charges = power_train.max_charges
 		combat.capacitor = 1.0
 	if prize == Prize.JACKPOT:
-		expedition.add_scrap(amount, streak.multiplier() if streak_enabled else 1.0)
+		expedition.add_scrap(amount, streak.multiplier() if streak_enabled else 1.0, Economy.SRC_CRATES)
 	expedition.crates_opened += 1
 	_streak_add(2)
 	crate_opened.emit(item, prize, amount)
