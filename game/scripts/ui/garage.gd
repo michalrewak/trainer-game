@@ -29,6 +29,7 @@ var _length_button: Button
 var _autofire_button: Button
 var _source_button: Button
 var _sound_button: Button
+var _render_button: Button
 var _mode_button: Button
 var _time_button: Button
 var _plans: Array[String] = []
@@ -189,7 +190,11 @@ func _build() -> void:
 	_sound_button.pressed.connect(func() -> void:
 		App.set_sound(not bool(App.settings.get("sound", true)))
 		_refresh())
-	col.add_child(_row([_autofire_button, _source_button, _sound_button]))
+	_render_button = _option("Obraz 3D: mniej niż 100% odciąża słabszą kartę graficzną (świat jest renderowany mniejszy i rozciągany, trochę miększy). Napisy i HUD zostają ostre. Zmiana działa od razu.")
+	_render_button.pressed.connect(func() -> void:
+		App.set_render_scale(RenderScale.next_level(App.render_scale()))
+		_refresh())
+	col.add_child(_row([_autofire_button, _source_button, _sound_button, _render_button]))
 
 	var go_row := HBoxContainer.new()
 	go_row.add_theme_constant_override("separation", 10)
@@ -358,6 +363,7 @@ func _refresh() -> void:
 	_autofire_button.text = "Auto-ogień: %s" % ("TAK" if App.auto_fire_enabled() else "nie")
 	_source_button.text = "Moc: %s" % ("TRENAŻER" if App.power_source_kind() == PowerSourceFactory.KIND_TRAINER else "PAD")
 	_sound_button.text = "Dźwięk: %s" % ("TAK" if bool(App.settings.get("sound", true)) else "nie")
+	_render_button.text = "Obraz: %s" % RenderScale.label(App.render_scale())
 	_go_button.disabled = not missing.is_empty()
 	_go_button.text = "WYRUSZ!  →  %s" % TerrainCatalog.display_name(tid) if missing.is_empty() else "TEREN ZABLOKOWANY"
 	if missing.is_empty() and not session.is_empty():

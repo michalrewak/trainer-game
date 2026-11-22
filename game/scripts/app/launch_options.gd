@@ -25,6 +25,7 @@ extends RefCounted
 ##   --no-challenges    jazda swobodna bez wyzwań
 ##   --terrain=ID       wymuś teren (canyon/city) – testy, z pominięciem wymagań
 ##   --all-upgrades     jazda z wszystkimi modułami na maks. (podgląd; zapis bez zmian)
+##   --render-scale=S   skala obrazu 3D: 0.5 albo 50 (= 50%); HUD zostaje ostry; nie jest zapamiętywana
 
 const DEFAULT_MINUTES := 15.0
 const TEST_MINUTES := 2.0
@@ -60,6 +61,8 @@ var trainer := false
 var plan_path := ""
 var bridge_port := 0
 var time_mode := ""
+## Skala renderu 3D z flagi (0 = z ustawień garażu).
+var render_scale := 0.0
 
 
 static func parse(args: PackedStringArray) -> LaunchOptions:
@@ -134,6 +137,9 @@ static func parse(args: PackedStringArray) -> LaunchOptions:
 			"--time":
 				if value in ["cycle", "day", "dusk", "night", "storm"]:
 					o.time_mode = value
+			"--render-scale":
+				if value.is_valid_float() and value.to_float() > 0.0:
+					o.render_scale = RenderScale.normalize(value.to_float())
 			"--bridge-port":
 				if value.is_valid_int():
 					o.bridge_port = clampi(value.to_int(), 1, 65535)

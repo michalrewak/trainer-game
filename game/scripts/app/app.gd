@@ -50,6 +50,7 @@ func _ready() -> void:
 	Engine.time_scale = options.time_scale
 	get_tree().set_auto_accept_quit(false)
 	_setup_display()
+	apply_render_scale()
 	if options.autostart:
 		start_run.call_deferred(selected_minutes)
 
@@ -89,6 +90,28 @@ func bridge_url() -> String:
 
 static func new_run_id() -> String:
 	return "%d-%06d" % [int(Time.get_unix_time_from_system()), randi() % 1000000]
+
+
+# --- Skala renderu 3D ------------------------------------------------------------
+
+## Skala obrazu 3D (1.0 = pełna rozdzielczość): z flagi --render-scale albo z garażu.
+func render_scale() -> float:
+	if options != null and options.render_scale > 0.0:
+		return options.render_scale
+	return RenderScale.normalize(float(settings.get("render_scale", 1.0)))
+
+
+func set_render_scale(value: float) -> void:
+	settings["render_scale"] = RenderScale.normalize(value)
+	if options != null:
+		options.render_scale = 0.0  # wybór w garażu wygrywa z flagą
+	_save_settings()
+	apply_render_scale()
+
+
+func apply_render_scale() -> void:
+	if is_inside_tree():
+		RenderScale.apply(get_tree().root, render_scale())
 
 
 
