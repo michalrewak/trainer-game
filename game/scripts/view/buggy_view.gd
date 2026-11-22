@@ -410,7 +410,7 @@ func _build() -> void:
 
 	# Fotel i otwarta klatka bezpieczeństwa: bez dachu, żeby z kamery było widać kierowcę.
 	_body.add_child(LowPoly.box(Vector3(0.55, 0.12, 0.55), leather, Vector3(0, 1.05, 0.35)))
-	_body.add_child(LowPoly.box(Vector3(0.55, 0.65, 0.1), leather, Vector3(0, 1.38, 0.63), Vector3(-0.2, 0, 0)))
+	_body.add_child(LowPoly.box(Vector3(0.5, 0.45, 0.1), leather, Vector3(0, 1.3, 0.62), Vector3(-0.2, 0, 0)))
 	var cage := [
 		[Vector3(-0.62, 0.75, 0.8), Vector3(-0.5, 2.05, 0.55)],
 		[Vector3(0.62, 0.75, 0.8), Vector3(0.5, 2.05, 0.55)],
@@ -467,7 +467,8 @@ func _build() -> void:
 	spare.position = Vector3(0, 1.3, 1.24)
 	spare.rotation = Vector3(PI * 0.5, 0, 0)
 	_body.add_child(spare)
-	_body.add_child(LowPoly.cylinder(0.14, 0.9, cloth, Vector3(0, 1.85, 0.7), Vector3(0, 0, PI * 0.5), 8))
+	# Koc zrolowany wzdłuż burty – nie zasłania kierowcy od tyłu.
+	_body.add_child(LowPoly.cylinder(0.12, 0.7, cloth, Vector3(-0.62, 1.25, 0.95), Vector3(PI * 0.5, 0, 0), 8))
 
 	# Wieżyczka na przednim pałąku klatki (nie zasłania kierowcy), obraca się do celu.
 	_turret = Node3D.new()

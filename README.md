@@ -57,7 +57,7 @@ dla tego pada (inaczej pad udaje mysz).
   200 W ≈ 31 km/h, 300 W ≈ 36 km/h.
 - **Moc na kołach = moc z nóg × akceleratory × dopalacz.** Akceleratory działają stale:
   generator (moduł, do +25%) i załoga uwolnionych pedalarzy (+2% za osobę, tyle osób, ile
-  ławek ma podwozie: 2, 4, 6). Dopalacz to chwilowy wtrysk czystego paliwa (+25–55% na
+  ławek ma podwozie: 2, 4, 6 – po dwie nad kołami każdej osi, widać ich na pojeździe). Dopalacz to chwilowy wtrysk czystego paliwa (+25–55% na
   6–10 s); wtryski uzupełniają kanistry zebrane na trasie. HUD pokazuje obie liczby, a
   wartości treningowe (kJ, NP, TSS, strefy) liczą się zawsze z samej mocy z nóg.
 - **Wyprawa** to kurs z osady do osady. Trwa zadany czas (15/30/45/60 min, test 2 min
@@ -197,7 +197,10 @@ powershell -ExecutionPolicy Bypass -File tools/test.ps1
 Skrypt importuje projekt, kompiluje wszystkie skrypty i sceny, uruchamia testy jednostkowe
 (model mocy, pojazd, pasy, trasa, walka, napady, konwoje, układ napędowy, progresja, zapis)
 i dwa testy dymne: pełną wyprawę autopilotem oraz wyprawę z konwojem, przyspieszone,
-z zapisem wyniku. Podgląd gadających głów: `--script res://tests/show_busts.gd -- plik.png`.
+z zapisem wyniku. Podgląd gadających głów: `--script res://tests/show_busts.gd -- plik.png`
+(zapisuje też `plik_zoom.png` z powiększonymi portretami), a ludzi w świecie – buggy z załogą
+na każdym podwoziu, galery i osady: `--script res://tests/show_people.gd -- KATALOG`.
+Oba otwierają okno z renderowaniem.
 Pojedynczo:
 
 ```bash

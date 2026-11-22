@@ -143,6 +143,21 @@ Pojazdy: wrogowie to seryjne auta (sedan, SUV, pickup) przerobione na tarany –
 lakier, kolczaste zderzaki, zaspawane okna. Buggy gracza ma koła terenowe, łataną blachę,
 klatkę, generator z korbą i kierowcę, który naprawdę kręci nogami w tempie kadencji.
 
+Ludzie (stan 2026-11-22): wszyscy mają ludzkie proporcje, łachmany, gogle, chusty, kaptury
+i brud; nic nie jest kanciastą figurką. Kierowca siedzi w otwartej klatce (bez dachu,
+wieżyczka na przednim pałąku), żeby z kamery było go widać: rdzawy kask z pomarańczowym
+grzebieniem, bursztynowe gogle, pomarańczowa chusta. Uwolnieni pedalarze siedzą na ławkach
+nad kołami – po dwie na każdą oś, korba spięta łańcuchem z piastą koła – i noszą turkusowe
+szarfy osady, czytelne od tyłu także nocą. Puste ławki widać jako siodełko z korbą: miejsce
+na kolejnych ludzi z galer. W galerze skuci pedalarze w obrożach kręcą korbami na wale, a po
+odcięciu wagonu podnoszą ręce. W osadzie ludzie stoją przy drodze, machają, część trzyma
+pochodnie. Popiersia gadających głów mają różne sylwetki: Baron (wielka tłusta głowa, cygaro,
+korona z zębatek, monokl), Chudy (wąska ogolona czaszka z bliznami, obroża z łańcuchem),
+Zębatka (czerwona chusta z węzłem, gogle spawalnicze na czole, słuchawka), Brat Obrót
+(szpiczasty kaptur, trupio pobielona twarz, licznik „90” na czole, aureola z zębatki),
+Iskra (czerwony irokez, czerwone gogle, maska z filtrami, kolce na naramiennikach). Przy
+mówieniu rusza się szczęka i głowa, oczy mrugają.
+
 Do zrobienia: kampania nie steruje jeszcze porą dnia, ściana burzy na horyzoncie jest
 płaska.
 
@@ -160,8 +175,8 @@ części, a każda część ma być widoczna na pojeździe i odczuwalna w jeźdz
   i 8 modułów po 2–5 poziomów; podwozie wymaga łącznej pracy w kJ (400 i 2000) i
   ogranicza poziomy modułów. Jest układ napędowy: moc na kołach = moc z nóg ×
   akceleratory (generator, załoga) × dopalacz, a załoga rośnie z każdą przejętą galerą
-  (ławki: 2, 4, 6 według podwozia). Do zrobienia: załoga widoczna na pojeździe, części
-  z napadów i od bossów.
+  (ławki: 2, 4, 6 według podwozia – po dwie nad kołami każdej osi; załogę widać na
+  pojeździe). Do zrobienia: części z napadów i od bossów.
 - Uwolnieni pedalarze jako załoga i źródło nowych możliwości.
 - Części zdobywane nie tylko za złom: z napadów, od bossów i za wyniki w kampanii.
 - Odblokowania powiązane z realną formą (FTP).
@@ -211,7 +226,7 @@ Konwój to najważniejsza walka w grze i jedyna, w której wygrywa się głową 
   Barona), a drugi konwój wyprawy jest o stopień cięższy.
 
 Stan wdrożenia (2026-11-21): wszystko powyżej działa w jeździe swobodnej. Do zrobienia:
-konwoje jako interwały w trybie treningowym, bossowie kampanii, załoga widoczna na pojeździe.
+konwoje jako interwały w trybie treningowym, bossowie kampanii.
 
 ### 4. Co trzyma przy grze
 
