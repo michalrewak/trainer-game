@@ -399,7 +399,8 @@ func current_target() -> RaiderModel:
 		return best
 	var best_score := INF
 	for r in raiders:
-		if not _targetable(r, pd):
+		# Ujemny priorytet = cel tylko na żądanie (gałką), np. ciągnik konwoju w treningu.
+		if not _targetable(r, pd) or r.aim_priority < 0.0:
 			continue
 		var dist := _rel_to(r, px, pd).length()
 		if dist > 60.0:

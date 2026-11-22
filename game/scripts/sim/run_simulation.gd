@@ -33,6 +33,8 @@ var challenges := ChallengeDirector.new()
 var raids: RaidDirector
 ## Konwoje Tłustych: pościg, odcinanie sprzęgów, przesiadka. Domyślnie wyłączone.
 var convoys: ConvoyDirector
+## Starcia w treningu (konwoje i napady jako otoczka odcinków planu); null = brak planu.
+var plan_encounters: PlanEncounters = null
 ## Układ napędowy: załoga (akcelerator) i dopalacz. Generator siedzi w VehicleModel.
 var power_train := PowerTrain.new()
 ## Moc na kołach z ostatniego kroku [W] (moc z nóg × akceleratory × dopalacz).
@@ -133,6 +135,13 @@ func set_safe_zone(enabled: bool) -> void:
 		items = kept
 
 
+## Włącza starcia z planu treningowego (PlanEncounters). Cel i widełki biorą się z planu.
+func setup_plan_encounters(plan: WorkoutPlan, ftp_w: float, tol: float, allow_convoy: bool = true, allow_raid: bool = true) -> PlanEncounters:
+	plan_encounters = PlanEncounters.new()
+	plan_encounters.setup(self, plan, ftp_w, tol, allow_convoy, allow_raid)
+	return plan_encounters
+
+
 ## Nagroda albo kara za wyzwanie trybu wolnego. Porażka ucieczki = gang dogania gracza.
 func _on_challenge_finished(challenge: Dictionary, success: bool) -> void:
 	if success:
@@ -197,6 +206,9 @@ func step(delta: float, power_w: float) -> void:
 	# Wyzwania nie nakładają się na zwiad, napad ani konwój – jedno zadanie naraz.
 	if raids.state == RaidDirector.State.IDLE and not convoys.is_active():
 		challenges.step(delta, expedition.elapsed_s, expedition.time_left_s(), power_w)
+	# Starcia z planu treningowego ruszają i kończą się razem z odcinkami planu.
+	if plan_encounters != null:
+		plan_encounters.step(delta)
 	raids.step(delta, power_w)
 	convoys.step(delta)
 	vehicle.grade = current_grade()

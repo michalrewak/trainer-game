@@ -34,6 +34,8 @@ const BAND_TOL := TargetBand.CHALLENGE_TOL
 ## Jak długo trzeba wieźć łup, zanim będzie bezpieczny, i ile wysypuje się przy taranowaniu.
 const ESCAPE_S := 40.0
 const SPILL_FRACTION := 0.25
+## Odstęp salw w treningu: tyle trwa odnowienie kondensatorów na jeden pocisk przy pełnym zasilaniu.
+const PLAN_SHELL_GAP_S := SHELL_CAPACITOR_COST / CombatModel.CAPACITOR_REGEN_PER_S + 0.3
 
 ## Rodzaje osad: im bogatsza, tym mocniej broniona i dłuższy, cięższy wysiłek.
 const TIERS: Array[Dictionary] = [
@@ -41,6 +43,15 @@ const TIERS: Array[Dictionary] = [
 	{"name": "Osada gangu", "stars": 2, "towers": 2, "guards": 2, "gate_hp": 7, "loot_scrap": 100, "loot_fuel": 1, "duration_s": 120.0, "ftp": 1.0},
 	{"name": "Twierdza Tłustych", "stars": 3, "towers": 3, "guards": 3, "gate_hp": 10, "loot_scrap": 180, "loot_fuel": 3, "duration_s": 180.0, "ftp": 1.05},
 ]
+
+## Tryb planu (trening, PlanEncounters): osada leży na trasie, napad trwa dokładnie tyle
+## co odcinek planu, cel i widełki to cel i widełki planu, działko samo rozbija bramę.
+## Bez klikania napad się udaje (pociski zatrzymują kondensatory ładowane trzymaniem mocy);
+## uniki i zbieranie łupu za bramą dają więcej złomu.
+var planned := false
+var plan_target_w := 0.0
+var band_tol := BAND_TOL
+var _saved_auto_fire := false
 
 var enabled := false
 var ftp_w := 200.0
@@ -93,6 +104,8 @@ func is_towing() -> bool:
 
 
 func target_w() -> float:
+	if planned:
+		return plan_target_w
 	if current.is_empty():
 		return 0.0
 	return roundf(ftp_w * float(current["ftp"]) / 5.0) * 5.0
@@ -143,6 +156,43 @@ func step(delta: float, power_w: float) -> void:
 				_bank(sim)
 
 
+## Napad na odcinek planu trwający duration_s: od razu podjazd pod bramę (bez zjazdu).
+func start_planned(tier: int, duration_s: float, p_target_w: float, tol: float) -> bool:
+	var sim := _sim()
+	if sim == null or state != State.IDLE or duration_s <= 0.0:
+		return false
+	current = TIERS[clampi(tier, 0, TIERS.size() - 1)].duplicate()
+	current["tier"] = clampi(tier, 0, TIERS.size() - 1)
+	current["duration_s"] = duration_s
+	current["side"] = -1 if _rng.randf() < 0.5 else 1
+	current["fork_d"] = sim.vehicle.distance_m
+	current["planned"] = true
+	planned = true
+	plan_target_w = p_target_w
+	band_tol = tol
+	_saved_auto_fire = sim.combat.auto_fire
+	sim.combat.auto_fire = true
+	# Podjazd zajmuje mniej więcej ćwierć odcinka (najwyżej pół minuty).
+	var approach := clampf(maxf(sim.vehicle.speed_mps, 7.0) * minf(28.0, duration_s * 0.25), 80.0, APPROACH_M)
+	_start(sim, approach)
+	return true
+
+
+## Koniec odcinka planu: skarbiec rozliczony, łup jedzie przyczepą przez escape_s sekund
+## regeneracji (0 = od razu do magazynu, np. gdy zaraz zaczyna się kolejne starcie).
+func end_planned(escape_s: float) -> void:
+	var sim := _sim()
+	if sim == null:
+		return
+	match state:
+		State.RAIDING:
+			_finish(sim, escape_s)
+		State.ESCAPING:
+			_bank(sim)
+		State.SCOUTING:
+			_skip(sim)
+
+
 ## Pocisk z wieżyczki gracza trafia w bramę.
 func damage_gate(amount: int) -> void:
 	if not is_raiding() or phase != Phase.APPROACH or gate_hp <= 0:
@@ -191,10 +241,10 @@ func _skip(sim: RunSimulation) -> void:
 	skipped.emit(current)
 
 
-func _start(sim: RunSimulation) -> void:
+func _start(sim: RunSimulation, approach_m: float = APPROACH_M) -> void:
 	state = State.RAIDING
 	phase = Phase.APPROACH
-	gate_d = float(current["fork_d"]) + APPROACH_M
+	gate_d = float(current["fork_d"]) + approach_m
 	gate_hp_max = int(current["gate_hp"])
 	gate_hp = gate_hp_max
 	gate_shot = false
@@ -213,12 +263,13 @@ func _start(sim: RunSimulation) -> void:
 
 func _raid(sim: RunSimulation, delta: float, power_w: float) -> void:
 	raid_time += delta
-	if TargetBand.is_in_band(power_w, target_w(), BAND_TOL, BAND_TOL):
+	if TargetBand.is_in_band(power_w, target_w(), band_tol, band_tol):
 		hold_time += delta
 	_update_shells(sim, delta)
 	if phase == Phase.APPROACH and sim.vehicle.distance_m >= gate_d - 2.0:
 		_enter_town(sim)
-	if raid_time >= float(current["duration_s"]) or sim.expedition.finished:
+	# W treningu koniec wyznacza odcinek planu (PlanEncounters), nie zegar osady.
+	if (not planned and raid_time >= float(current["duration_s"])) or sim.expedition.finished:
 		_finish(sim)
 
 
@@ -227,6 +278,10 @@ func _update_shells(sim: RunSimulation, delta: float) -> void:
 	_shell_timer -= delta
 	if _shell_timer <= 0.0 and towers > 0:
 		var interval := maxf(1.2, 3.2 / towers)
+		if planned:
+			# W treningu wieże strzelają nie częściej, niż kondensatory ładowane mocą
+			# w widełkach zdążą się odnowić – bez uników da się przejść podjazd.
+			interval = maxf(interval, PLAN_SHELL_GAP_S)
 		_shell_timer = interval if phase == Phase.APPROACH else interval * 2.2
 		var shell := {
 			"id": _next_shell_id,
@@ -274,7 +329,7 @@ func _enter_town(sim: RunSimulation) -> void:
 	looting_started.emit(current)
 
 
-func _finish(sim: RunSimulation) -> void:
+func _finish(sim: RunSimulation, escape_s: float = ESCAPE_S) -> void:
 	var g := sim.generator
 	if not _saved_gaps.is_empty():
 		g.scrap_gap_easy_m = float(_saved_gaps["easy"])
@@ -282,9 +337,12 @@ func _finish(sim: RunSimulation) -> void:
 		g.fuel_every_m = float(_saved_gaps["fuel"])
 		_saved_gaps = {}
 	shells.clear()
+	if planned:
+		sim.combat.auto_fire = _saved_auto_fire
 	if phase == Phase.APPROACH:
 		# Nie dojechałeś do bramy przed końcem – odparty, bez łupu.
 		state = State.IDLE
+		_reset_plan()
 		_next_fork_m = sim.vehicle.distance_m + gap_m
 		finished.emit(current, 0, 0, true)
 		return
@@ -294,12 +352,12 @@ func _finish(sim: RunSimulation) -> void:
 	pending_fuel = roundi(float(current["loot_fuel"]) * mult)
 	# Ucieczka: łup jedzie na przyczepie, a z bogatszych osad rusza pościg.
 	state = State.ESCAPING
-	escape_left_s = ESCAPE_S
-	if sim.combat.enabled:
+	escape_left_s = escape_s
+	if sim.combat.enabled and escape_s > 0.0:
 		for i in int(current["tier"]):
 			sim.combat.spawn_raider(-1 if i % 2 == 0 else 1)
 	escape_started.emit(current, pending_scrap, pending_fuel)
-	if sim.expedition.finished:
+	if sim.expedition.finished or escape_s <= 0.0:
 		_bank(sim)
 
 
@@ -314,8 +372,14 @@ func _bank(sim: RunSimulation) -> void:
 	pending_scrap = 0
 	pending_fuel = 0
 	state = State.IDLE
+	_reset_plan()
 	_next_fork_m = sim.vehicle.distance_m + gap_m
 	finished.emit(current, scrap, fuel, false)
+
+
+func _reset_plan() -> void:
+	planned = false
+	band_tol = BAND_TOL
 
 
 ## Pościg staranował pojazd z przyczepą: część ładunku wysypuje się na drogę.

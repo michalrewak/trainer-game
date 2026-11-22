@@ -91,6 +91,49 @@ const BUMP_COOLDOWN_S := 1.2
 const ESCORT_GAP_S := 20.0
 const CAGE_HITS_PER_PEDALER := 3
 
+## --- Tryb planu (trening, PlanEncounters) ---------------------------------------
+## Konwój jedzie rytmem planu: kto trzyma widełki celu, ten jedzie przy przednim sprzęgu.
+## Nie ma tu żadnej fizyki „tempa od FTP”: odstęp wynika wyłącznie z tego, czy moc z nóg
+## jest w widełkach planu – za słabo i kolumna odjeżdża, za mocno i przelatujesz sprzęg.
+## Działko pali samo (zasilane generatorem), sworzeń puszcza od czasu w oknie przy sprzęgu.
+## Starcie kończy PlanEncounters razem z odcinkiem planu (finish_planned).
+## Kolumna startuje tyle metrów przed oknem sprzęgu – w widełkach dojedziesz w kilka sekund.
+const PLAN_START_BEHIND_M := 26.0
+## Z taką prędkością [m/s] gracz w widełkach wraca do okna sprzęgu.
+const PLAN_CATCH_RATE := 3.0
+## Dryf poza widełkami [m/s]: pełny przy odchyleniu PLAN_DRIFT_SPAN od celu, najmniej PLAN_MIN_DRIFT.
+const PLAN_DRIFT_RATE := 3.5
+const PLAN_DRIFT_SPAN := 0.15
+const PLAN_MIN_DRIFT := 0.35
+const PLAN_STATION_MIN_M := -70.0
+const PLAN_STATION_MAX_M := 30.0
+## Taki odsetek odcinka w oknie sprzęgu (w widełkach) przecina sworzeń; mniej = tylko resztki.
+const PLAN_CAPTURE_RATIO := 0.7
+const PLAN_PARTIAL_RATIO := 0.35
+## Zmiana celu o tyle (ułamek) to nowe tempo konwoju; ostrzeżenie tyle sekund wcześniej.
+const PLAN_PACE_CHANGE := 0.06
+const PLAN_PACE_WARN_S := 3.0
+## Ciągnik da się wziąć na cel (tylko gałką) z tej odległości za jego tyłem.
+const PLAN_TRACTOR_REACH_M := 14.0
+## Łup po starciu rozsypany na drodze (zbiera się go w regeneracji).
+const PLAN_LOOT_PIECES := 12
+
+var planned := false
+var plan_column := false
+var plan_target_w := 0.0
+var plan_tol := TargetBand.WORKOUT_TOL
+var plan_span_s := 0.0
+var plan_elapsed_s := 0.0
+var plan_in_band_s := 0.0
+var plan_cut_s := 0.0
+## Położenie gracza względem okna przedniego sprzęgu [m]: 0 = w oknie, ujemne = za nim.
+var plan_station_m := 0.0
+var plan_band: TargetBand.Status = TargetBand.Status.IN_BAND
+var _plan_pace_ref_w := 0.0
+var _lane_override := -1
+var _saved_auto_fire := false
+var _next_loot_id := 6_000_000
+
 var enabled := false
 var ftp_w := 200.0
 var first_at_s := 150.0
@@ -178,12 +221,16 @@ func hold_power_w() -> float:
 	var sim := _sim()
 	if sim == null or not is_active():
 		return 0.0
+	if planned:
+		return plan_target_w
 	_reference.grade = sim.vehicle.grade
 	return maxf(0.0, _reference.resist_force(_pace_v) * _pace_v / maxf(sim.power_multiplier(), 0.1))
 
 
 ## Cel mocy do zasilania kondensatorów i działka.
 func target_w() -> float:
+	if planned:
+		return plan_target_w
 	match state:
 		State.CHASE:
 			return roundf(ftp_w * 0.85 / 5.0) * 5.0
@@ -196,6 +243,8 @@ func target_w() -> float:
 
 ## Tolerancje widełek: w pościgu i sprincie luz u góry, przy hamowaniu – u dołu.
 func band_low() -> float:
+	if planned:
+		return plan_tol
 	match state:
 		State.ENGAGED:
 			return 0.08 if pace_fast else 0.3
@@ -206,6 +255,8 @@ func band_low() -> float:
 
 
 func band_high() -> float:
+	if planned:
+		return plan_tol
 	if state == State.ENGAGED and not pace_fast:
 		return 0.35
 	return 0.6
@@ -239,6 +290,9 @@ func step(delta: float) -> void:
 	_step_mines(sim, delta)
 	if state == State.IDLE:
 		_maybe_sight(sim)
+		return
+	if planned:
+		_plan_step(sim, delta)
 		return
 	_bump_left_s = maxf(0.0, _bump_left_s - delta)
 	_drive(sim, delta)
@@ -279,6 +333,230 @@ func step(delta: float) -> void:
 				_finish_capture(sim, true)
 
 
+# --- Tryb planu: konwój jako otoczka odcinka treningu ------------------------------
+
+## Startuje konwój na odcinek planu trwający span_s. Kolumna jedzie pasem obok gracza,
+## więc bez kierowania stoi się bokiem do sprzęgu. False, gdy konwój już trwa.
+func start_planned(span_s: float, p_target_w: float, tol: float, column: bool = false) -> bool:
+	var sim := _sim()
+	if sim == null or is_active() or span_s <= 0.0:
+		return false
+	_lane_override = _plan_lane(sim)
+	_spawn_parts(sim)
+	# Łup rośnie z długością odcinka (krótka runda to mniej skrzyń na galerze).
+	info["scrap"] = roundi(float(info["scrap"]) * clampf(span_s / 240.0, 0.5, 1.5))
+	info["planned"] = true
+	info["column"] = column
+	hitch_front.invulnerable = true
+	# Ciągnik bierze się na cel tylko gałką – działko samo pali w sworzeń.
+	tractor.aim_priority = -1.0
+	planned = true
+	plan_column = column
+	plan_target_w = p_target_w
+	plan_tol = tol
+	plan_span_s = span_s
+	plan_elapsed_s = 0.0
+	plan_in_band_s = 0.0
+	plan_cut_s = 0.0
+	plan_station_m = -PLAN_START_BEHIND_M
+	plan_band = TargetBand.Status.IN_BAND
+	_plan_pace_ref_w = p_target_w
+	_pace_left_s = 0.0
+	_pace_warned = false
+	state = State.ENGAGED
+	pace_fast = true
+	engaged_s = 0.0
+	_escort_left_s = 10.0
+	galley.d = sim.vehicle.distance_m - window_center_m(true) - plan_station_m
+	_place(sim, sim.vehicle.speed_mps)
+	_expose(sim)
+	_saved_auto_fire = sim.combat.auto_fire
+	sim.combat.auto_fire = true
+	return true
+
+
+## Bieżący cel planu (co klatkę z PlanEncounters). next_w: cel następnego kroku w tym
+## starciu (0 = brak), left_s: ile zostało do końca bieżącego kroku.
+func plan_update(p_target_w: float, next_w: float, left_s: float) -> void:
+	if not planned:
+		return
+	plan_target_w = p_target_w
+	_pace_left_s = left_s
+	if absf(p_target_w - _plan_pace_ref_w) > PLAN_PACE_CHANGE * maxf(_plan_pace_ref_w, 1.0):
+		pace_fast = p_target_w > _plan_pace_ref_w
+		_plan_pace_ref_w = p_target_w
+		_pace_warned = false
+		pace_changed.emit(pace_fast)
+	if next_w > 0.0 and not _pace_warned and left_s <= PLAN_PACE_WARN_S and absf(next_w - p_target_w) > PLAN_PACE_CHANGE * maxf(p_target_w, 1.0):
+		_pace_warned = true
+		pace_warning.emit(next_w > p_target_w)
+
+
+## Postęp przecinania sworznia 0..1 (1 = galera pewna na koniec odcinka).
+func plan_cut_progress() -> float:
+	return clampf(plan_cut_s / maxf(PLAN_CAPTURE_RATIO * plan_span_s, 0.1), 0.0, 1.0)
+
+
+func plan_in_band_ratio() -> float:
+	return plan_in_band_s / plan_elapsed_s if plan_elapsed_s > 0.0 else 0.0
+
+
+func plan_time_left_s() -> float:
+	return maxf(0.0, plan_span_s - plan_elapsed_s) if planned else 0.0
+
+
+func lane_index() -> int:
+	var sim := _sim()
+	return _lane(sim) if sim != null else -1
+
+
+func _plan_step(sim: RunSimulation, delta: float) -> void:
+	_bump_left_s = maxf(0.0, _bump_left_s - delta)
+	plan_elapsed_s += delta
+	engaged_s += delta
+	var p := sim.last_power_w
+	plan_band = TargetBand.status(p, plan_target_w, plan_tol, plan_tol) if plan_target_w > 0.0 else TargetBand.Status.IN_BAND
+	var in_band := plan_target_w > 0.0 and plan_band == TargetBand.Status.IN_BAND
+	if in_band:
+		plan_in_band_s += delta
+	# Stanowisko przy sprzęgu: w widełkach wracasz do okna, poza nimi odjeżdżasz od niego.
+	match plan_band:
+		TargetBand.Status.IN_BAND:
+			plan_station_m = move_toward(plan_station_m, 0.0, PLAN_CATCH_RATE * delta)
+		TargetBand.Status.BELOW:
+			plan_station_m -= _plan_drift(TargetBand.low(plan_target_w, plan_tol) - p) * delta
+		TargetBand.Status.ABOVE:
+			plan_station_m += _plan_drift(p - TargetBand.high(plan_target_w, plan_tol)) * delta
+	plan_station_m = clampf(plan_station_m, PLAN_STATION_MIN_M, PLAN_STATION_MAX_M)
+	var old := galley.d
+	galley.d = sim.vehicle.distance_m - window_center_m(true) - plan_station_m
+	_place(sim, maxf(0.0, (galley.d - old) / delta))
+	_check_damage(sim)
+	_expose(sim)
+	if in_band and open_window() == 2:
+		plan_cut_s += delta
+	if hitch_front.is_alive():
+		hitch_front.hp = clampi(ceili(hitch_front.max_hp * (1.0 - plan_cut_progress())), 1, hitch_front.max_hp)
+	_plow_wrecks(sim)
+	_bump(sim)
+	# Eskorta tylko poza burzą: na ciężkim odcinku nic nie wymaga reakcji na padzie.
+	if not sim.safe_zone:
+		_tick_escorts(sim, delta)
+
+
+func _plan_drift(excess_w: float) -> float:
+	var frac := excess_w / maxf(plan_target_w * PLAN_DRIFT_SPAN, 1.0)
+	return PLAN_DRIFT_RATE * clampf(frac, PLAN_MIN_DRIFT, 1.0)
+
+
+## Pas kolumny: sąsiedni do gracza, najchętniej bliżej środka jezdni.
+func _plan_lane(sim: RunSimulation) -> int:
+	var here := sim.lanes.target_lane
+	var count := sim.lanes.lane_count
+	var mid := (count - 1) / 2.0
+	if here < mid:
+		return here + 1
+	if here > mid:
+		return here - 1
+	return here + (1 if _rng.randf() < 0.5 else -1)
+
+
+## Kierunek ucieczki z pasa kolumny na wolny pas.
+func _away_dir(sim: RunSimulation) -> int:
+	var lane := _lane(sim)
+	if lane <= 0:
+		return 1
+	if lane >= sim.lanes.lane_count - 1:
+		return -1
+	return -1 if sim.lanes.x_m <= galley.x else 1
+
+
+## Koniec odcinka planu: rozliczenie starcia. Wynik zależy od czasu w oknie sprzęgu
+## w widełkach planu; rozbity ciągnik (tylko celując gałką) to łup ×1,5.
+func finish_planned() -> Dictionary:
+	var sim := _sim()
+	if sim == null or not planned or not is_active():
+		return {}
+	var ratio := plan_cut_s / maxf(plan_span_s, 1.0)
+	var outcome := Outcome.OUTRUN
+	if ratio >= PLAN_CAPTURE_RATIO - 1e-6:
+		outcome = Outcome.CAPTURED
+	elif ratio >= PLAN_PARTIAL_RATIO:
+		outcome = Outcome.PARTIAL
+	var scrap := 0.0
+	var fuel := 0
+	var freed := 0
+	match outcome:
+		Outcome.CAPTURED:
+			scrap = float(info["scrap"]) * (1.5 if jackpot else 1.0)
+			fuel = int(info["fuel"]) + (2 if jackpot else 0)
+			freed = freed_now()
+			hitch_front.hp = 0
+			hitch_broken.emit(true)
+			sim.expedition.convoys_captured += 1
+			captured += 1
+		Outcome.PARTIAL:
+			scrap = float(info["scrap"]) * 0.4 * (1.5 if jackpot else 1.0)
+			fuel = 1
+	var result := {
+		"scrap": roundi(scrap), "fuel": fuel, "freed": freed, "jackpot": jackpot, "clean": false,
+		"guard_hangs": false, "planned": true, "column": plan_column,
+		"cut": ratio, "in_band": plan_in_band_s / maxf(plan_span_s, 1.0), "outcome": outcome,
+	}
+	sim.expedition.add_scrap(int(result["scrap"]))
+	sim.expedition.add_fuel(fuel)
+	sim.expedition.pedalers_freed += freed
+	if outcome != Outcome.CAPTURED:
+		sim.expedition.convoys_lost += 1
+	var loot := 0
+	if outcome != Outcome.OUTRUN:
+		loot = _spill_plan_loot(sim, outcome == Outcome.CAPTURED)
+	result["loot_on_road"] = loot
+	# Ciągnik odjeżdża do twierdzy, przejęta galera zostaje w tyle (pedalarze przesiadają się).
+	for r: RaiderModel in [hitch_front, hitch_rear]:
+		if r != null:
+			sim.combat.remove_raider(r)
+	for r: RaiderModel in [tractor, galley, guard]:
+		if r == null or not r.is_alive() or _is_leaving(r):
+			continue
+		_leave(r, -6.0 if (outcome != Outcome.OUTRUN and r == galley) else 9.0)
+	sim.combat.wall_active = false
+	sim.combat.auto_fire = _saved_auto_fire
+	state = State.IDLE
+	planned = false
+	_lane_override = -1
+	var done_info := info
+	tractor = null
+	galley = null
+	guard = null
+	hitch_front = null
+	hitch_rear = null
+	finished.emit(done_info, result)
+	return result
+
+
+## Rozsypany łup na drodze przed graczem: kierowanie w regeneracji = więcej złomu.
+func _spill_plan_loot(sim: RunSimulation, full: bool) -> int:
+	var pieces := PLAN_LOOT_PIECES if full else roundi(PLAN_LOOT_PIECES * 0.5)
+	var lane := sim.lanes.target_lane
+	var pattern: Array[int] = [0, 1, 0, -1]
+	var base := sim.vehicle.distance_m + 30.0
+	var out: Array[TrackItem] = []
+	var total := 0
+	for i in pieces:
+		var l := clampi(lane + pattern[i % 4], 0, sim.lanes.lane_count - 1)
+		var item := TrackItem.new(_next_loot_id, TrackItem.Kind.SCRAP, l, base + i * 6.0, 2, 0)
+		_next_loot_id += 1
+		item.offset_x = _rng.randf_range(-0.6, 0.6)
+		out.append(item)
+		total += 2
+	if full:
+		out.append(TrackItem.new(_next_loot_id, TrackItem.Kind.FUEL, lane, base + pieces * 6.0 + 8.0, 1, 0))
+		_next_loot_id += 1
+	sim.add_items(out)
+	return total
+
+
 # --- Start i ruch kolumny ------------------------------------------------------
 
 func _maybe_sight(sim: RunSimulation) -> void:
@@ -289,6 +567,17 @@ func _maybe_sight(sim: RunSimulation) -> void:
 		return
 	if sim.raids.state != RaidDirector.State.IDLE or sim.challenges.phase != ChallengeDirector.Phase.IDLE:
 		return
+	_spawn_parts(sim)
+	galley.d = sim.vehicle.distance_m + sim.vehicle_half_length_m + SIGHT_GAP_M - GUARD_OFFSET_M + GUARD_HALF_M
+	state = State.CHASE
+	_pace_v = _ref_speed(sim, CHASE_FTP)
+	_place(sim, _pace_v)
+	_expose(sim)
+	sighted.emit(info)
+
+
+## Tworzy kolumnę (ciągnik, galera, ogon, dwa sprzęgi) i zeruje stan walki.
+func _spawn_parts(sim: RunSimulation) -> void:
 	tier = mini(TIERS.size() - 1, base_tier + (1 if convoys_seen > 0 else 0))
 	convoys_seen += 1
 	info = TIERS[tier].duplicate()
@@ -319,12 +608,6 @@ func _maybe_sight(sim: RunSimulation) -> void:
 	engaged_s = 0.0
 	board_s = 0.0
 	pace_fast = false
-	galley.d = sim.vehicle.distance_m + sim.vehicle_half_length_m + SIGHT_GAP_M - GUARD_OFFSET_M + GUARD_HALF_M
-	state = State.CHASE
-	_pace_v = _ref_speed(sim, CHASE_FTP)
-	_place(sim, _pace_v)
-	_expose(sim)
-	sighted.emit(info)
 
 
 func _engage() -> void:
@@ -397,6 +680,8 @@ func _ref_speed(sim: RunSimulation, ftp_fraction: float) -> float:
 
 
 func _lane(sim: RunSimulation) -> int:
+	if _lane_override >= 0:
+		return _lane_override
 	return floori((sim.lanes.lane_count - 1) / 2.0)
 
 
@@ -445,7 +730,7 @@ func _tick_escorts(sim: RunSimulation, delta: float) -> void:
 
 ## Strażnik z ogona zrzuca miny beczkowe na pas gracza, dopóki ten jedzie za konwojem.
 func _tick_mine_drop(sim: RunSimulation, delta: float) -> void:
-	if not guard_attached or not guard.is_alive():
+	if planned or not guard_attached or not guard.is_alive():
 		return
 	var pd := sim.vehicle.distance_m
 	var behind := guard.d - GUARD_HALF_M - pd
@@ -505,6 +790,13 @@ func _check_damage(sim: RunSimulation) -> void:
 			guard_lost.emit(false)
 	if state == State.CAPTURE:
 		return
+	if planned:
+		# W treningu rozbity ciągnik dalej wisi na sprzęgu jako wrak – galerę ciągną skuci
+		# pedalarze, więc starcie trwa do końca odcinka planu, a łup rośnie ×1,5.
+		if not tractor.is_alive() and not jackpot:
+			jackpot = true
+			tractor_destroyed.emit()
+		return
 	if not tractor.is_alive():
 		jackpot = true
 		sim.combat.remove_raider(hitch_front)
@@ -539,7 +831,8 @@ func _expose(sim: RunSimulation) -> void:
 	if guard.is_alive():
 		guard.exposed = guard_attached and pd < guard.d + GUARD_HALF_M + 2.0
 	if tractor.is_alive():
-		tractor.exposed = tractor_attached and state != State.CAPTURE and beside and pd > tractor.d - TRACTOR_HALF_M - 3.0
+		var reach := PLAN_TRACTOR_REACH_M if planned else 3.0
+		tractor.exposed = tractor_attached and state != State.CAPTURE and beside and pd > tractor.d - TRACTOR_HALF_M - reach
 
 
 func _in_window(pd: float, hitch: RaiderModel) -> bool:
@@ -578,6 +871,12 @@ func _bump(sim: RunSimulation) -> void:
 	_bump_left_s = BUMP_COOLDOWN_S
 	sim.vehicle.apply_impact(0.6)
 	sim.combat.capacitor = maxf(0.0, sim.combat.capacitor - 0.2)
+	if planned:
+		# W treningu kolumna trzyma swoje miejsce: zderzenie tylko odbija na wolny pas.
+		if sim.lanes.target_lane == _lane(sim):
+			sim.lanes.request_change(_away_dir(sim))
+		bumped.emit(true)
+		return
 	var squeezed := pd > tail + 1.0 and pd < nose - 1.0
 	if squeezed:
 		if sim.lanes.target_lane == _lane(sim):

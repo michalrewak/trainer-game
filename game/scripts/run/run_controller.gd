@@ -195,7 +195,8 @@ func _ride(delta: float) -> void:
 		_fire_boost(true)
 	elif autopilot != null and autopilot.wants_boost(sim):
 		_fire_boost(false)
-	if autopilot != null and sim.convoys.is_active():
+	# W treningu ERG należy wyłącznie do planu – autopilot jedzie celem planu także w starciu.
+	if autopilot != null and sim.convoys.is_active() and not sim.convoys.planned:
 		power.set_erg_target(autopilot.convoy_power_w(sim, App.ftp_w()))
 	var p := power.get_power_watts()
 	sim.combat.target_power_w = _current_target_w()
@@ -242,6 +243,9 @@ func _ride(delta: float) -> void:
 		# Boss, którego nie udało się rozbić, ucieka ranny: część łupu za zadane obrażenia.
 		if boss.active and not boss.defeated:
 			e.add_scrap(boss.partial_scrap())
+		if sim.plan_encounters != null:
+			# Ślad w logu dla testu dymnego: ile starć z planu się odbyło.
+			print("Starcia z planu: %d z %d (konwoje przejęte: %d, napady: %d)" % [sim.plan_encounters.results.size(), sim.plan_encounters.schedule.size(), e.convoys_captured, e.raids_done])
 		_state = State.FINISHING
 		_finish_left = FINISH_DELAY_S
 		hud.show_message("W OSADZIE!\n+%d złomu do magazynu" % e.scrap, FINISH_DELAY_S + 1.0)
@@ -321,13 +325,15 @@ func _setup_workout() -> void:
 	hud.set_workout(workout.blocks(), plan.name)
 	workout.step_changed.connect(_on_workout_step)
 	_setup_campaign()
+	_setup_plan_encounters(plan)
 
 
 func _on_workout_step(index: int, step: WorkoutStep) -> void:
 	var t := sim.expedition.elapsed_s
 	var hard := workout.plan.is_hard_step(index)
 	# Ciężki interwał = burza piaskowa i pole bezpieczne: tylko pedałujesz, bez klikania.
-	sim.set_safe_zone(hard)
+	# Starcie na ciężkim odcinku trzyma pole bezpieczne także w krótkich oddechach serii.
+	sim.set_safe_zone(hard or _plan_safe())
 	weather.set_storm(0.85 if hard or App.time_mode() == "storm" else 0.0)
 	var erg_w := workout.target_w(t)
 	if autopilot != null and ramp != null:
@@ -342,6 +348,9 @@ func _on_workout_step(index: int, step: WorkoutStep) -> void:
 func _tick_workout(delta: float, power_w: float) -> void:
 	var t := sim.expedition.elapsed_s
 	workout.step(t, delta, power_w)
+	var safe := workout.is_hard_now(t) or _plan_safe()
+	if safe != sim.safe_zone:
+		sim.set_safe_zone(safe)
 	# Rampy (rozgrzewka/schłodzenie): odświeżamy cel ERG co 5 s.
 	_erg_refresh += delta
 	if _erg_refresh >= 5.0:
@@ -463,10 +472,15 @@ func _setup_raids() -> void:
 
 
 func _on_raid_started(s: Dictionary) -> void:
-	power.set_erg_target(sim.raids.target_w())
 	# Za bramą trasa zmienia się w ruiny osady.
 	track.town_from = sim.raids.gate_d
 	track.town_to = sim.raids.gate_d + float(s["duration_s"]) * 11.0
+	if bool(s.get("planned", false)):
+		# Trening: opór dalej ustawia plan, osada jest tylko otoczką interwału.
+		hud.show_message("NAPAD: %s\nInterwał to szturm – trzymaj %s, działko samo rozbije bramę" % [str(s["name"]).to_upper(), TargetBand.range_text(sim.raids.target_w(), sim.raids.band_tol, sim.raids.band_tol)], 3.5)
+		_say("plan_raid_start", 2)
+		return
+	power.set_erg_target(sim.raids.target_w())
 	hud.show_message("NAPAD: %s\nPodjazd pod ostrzałem – rozbij bramę" % str(s["name"]).to_upper(), 3.0)
 	_say("raid_start", 1)
 
@@ -498,21 +512,27 @@ func _on_gate_broken(how: int) -> void:
 			hud.show_popup("WYŁOM NA SIŁĘ – TRACISZ ROZPĘD", Palette.UI_ACCENT, 2.0)
 
 
-func _on_escape_started(_s: Dictionary, scrap: int, fuel: int) -> void:
-	power.set_erg_target(0.0)
+func _on_escape_started(s: Dictionary, scrap: int, fuel: int) -> void:
+	if not bool(s.get("planned", false)):
+		power.set_erg_target(0.0)
+	elif sim.raids.escape_left_s <= 0.0:
+		# Zaraz kolejne starcie: łup trafia od razu do magazynu, bez przyczepy.
+		return
 	buggy.set_loot_wagon(true)
 	var cargo := "%d złomu" % scrap + (" i %d paliwa" % fuel if fuel > 0 else "")
 	hud.show_message("DOWIEŹ ŁUP!\n%s na przyczepie" % cargo, 3.0)
 
 
-func _on_raid_finished(_s: Dictionary, scrap: int, fuel: int, repelled: bool) -> void:
-	power.set_erg_target(0.0)
+func _on_raid_finished(s: Dictionary, scrap: int, fuel: int, repelled: bool) -> void:
+	var planned := bool(s.get("planned", false))
+	if not planned:
+		power.set_erg_target(0.0)
 	buggy.set_loot_wagon(false)
 	if repelled:
 		hud.show_message("ODPARCI – osada się obroniła", 3.0)
 	else:
 		hud.show_message("ŁUP DOWIEZIONY: +%d złomu%s" % [scrap, ", +%d paliwa" % fuel if fuel > 0 else ""], 3.5)
-		_say("raid_done", 1)
+		_say("plan_raid_done" if planned else "raid_done", 1)
 
 
 ## Karta zwiadu i stan napadu w HUD. Zwraca true, gdy napad zajmuje linię statusu.
@@ -539,7 +559,7 @@ func _update_raid_hud() -> bool:
 			var ratio := r.hold_ratio()
 			var col := Palette.UI_GOOD if ratio >= 0.8 else Palette.UI_ACCENT
 			var what := "BRAMA %s  %d m" % ["■".repeat(r.gate_hp) + "□".repeat(r.gate_hp_max - r.gate_hp), roundi(r.distance_to_next_m())] if r.phase == RaidDirector.Phase.APPROACH else "PLĄDROWANIE"
-			hud.update_challenge("%s · %s · %s · %d%%" % [what, UiStyle.clock(r.time_left_s()), TargetBand.range_text(r.target_w(), RaidDirector.BAND_TOL, RaidDirector.BAND_TOL), roundi(ratio * 100.0)], col)
+			hud.update_challenge("%s · %s · %s · %d%%" % [what, UiStyle.clock(r.time_left_s()), TargetBand.range_text(r.target_w(), r.band_tol, r.band_tol), roundi(ratio * 100.0)], col)
 			return true
 		RaidDirector.State.ESCAPING:
 			hud.update_scout(false)
@@ -569,16 +589,24 @@ func _setup_convoys() -> void:
 		_say("convoy_hint", 1))
 	c.pace_warning.connect(func(fast: bool) -> void:
 		sfx.play("warn", 1.2 if fast else 0.8)
-		_say("pace_fast" if fast else "pace_slow", 1))
+		if c.planned:
+			_say("plan_pace_fast" if fast else "plan_pace_slow", 1, 20.0)
+		else:
+			_say("pace_fast" if fast else "pace_slow", 1))
 	c.pace_changed.connect(func(fast: bool) -> void:
-		if fast:
+		if c.planned:
+			# Tempo konwoju = nowy krok planu: popup mówi, w jakie widełki wejść.
+			var band := TargetBand.range_text(c.plan_target_w, c.plan_tol, c.plan_tol)
+			hud.show_popup(("KONWÓJ GNA – %s" if fast else "KONWÓJ HAMUJE – %s") % band, Palette.UI_ACCENT if fast else Palette.UI_SCRAP, 1.8)
+		elif fast:
 			hud.show_popup("KONWÓJ UCIEKA – DOCIŚNIJ!", Palette.UI_ACCENT, 1.8)
 		else:
 			hud.show_popup("KONWÓJ HAMUJE – ODPUŚĆ!", Palette.UI_SCRAP, 1.8))
 	c.hitch_broken.connect(func(front: bool) -> void:
 		camera.shake(0.9)
 		hud.show_popup("PRZEDNI SPRZĘG PUŚCIŁ!" if front else "TYLNY SPRZĘG PUŚCIŁ – OGON ODPADA!", Palette.UI_GOOD, 2.2)
-		_say("hitch_front" if front else "hitch_rear", 2))
+		if not c.planned:
+			_say("hitch_front" if front else "hitch_rear", 2))
 	c.guard_lost.connect(func(destroyed: bool) -> void:
 		if destroyed:
 			camera.shake(1.0)
@@ -620,9 +648,12 @@ func _on_mine_exploded(mine: Dictionary, hit: bool, blocked: bool, lost: int) ->
 
 
 func _on_convoy_finished(_info: Dictionary, result: Dictionary) -> void:
+	hud.update_convoy({})
+	if bool(result.get("planned", false)):
+		_on_plan_convoy_finished(result)
+		return
 	if autopilot != null:
 		power.set_erg_target(0.0)
-	hud.update_convoy({})
 	match int(result["outcome"]):
 		ConvoyDirector.Outcome.CAPTURED:
 			var extra := ""
@@ -657,6 +688,9 @@ func _update_convoy_hud() -> bool:
 	if not c.is_active() or c.galley == null:
 		hud.update_convoy({})
 		return false
+	if c.planned:
+		_update_plan_convoy_hud(c)
+		return true
 	var hold := roundi(c.hold_power_w())
 	var rel := c.rel_m()
 	var beside := absf(sim.lanes.x_m - c.galley.x) > 1.8
@@ -720,6 +754,112 @@ func _convoy_order(c: ConvoyDirector, rel: float, beside: bool) -> String:
 	return "ZWOLNIJ: minąłeś okno o %d m" % ceili(past)
 
 
+# --- Starcia w treningu: konwoje i napady jako otoczka odcinków planu -------------
+
+var _plan_window_seen := false
+var _plan_hint_said := false
+
+
+func _setup_plan_encounters(plan: WorkoutPlan) -> void:
+	if not _campaign.is_empty() and not PlanEncounters.allowed_for_campaign(int(_campaign["kind"])):
+		return
+	if not sim.combat.enabled:
+		return
+	var allow_convoy := not App.options.no_convoys
+	var allow_raid := not App.options.no_raids
+	if not (allow_convoy or allow_raid):
+		return
+	var pe := sim.setup_plan_encounters(plan, App.ftp_w(), workout.tol, allow_convoy, allow_raid)
+	pe.upcoming.connect(func(enc: Dictionary, in_s: float) -> void:
+		var raid := int(enc["kind"]) == PlanEncounters.Kind.RAID
+		var what := "OSADA GANGU NA TRASIE" if raid else ("KOLUMNA SMALCA PRZED TOBĄ" if bool(enc["column"]) else "KONWÓJ SMALCA NA HORYZONCIE")
+		hud.show_message("%s\nRusza z odcinkiem planu za %d s" % [what, ceili(in_s)], 3.0)
+		_say("plan_upcoming_raid" if raid else "plan_upcoming_convoy", 1))
+	pe.started.connect(_on_plan_encounter_started)
+	pe.ended.connect(func(enc: Dictionary, _result: Dictionary) -> void:
+		if pe.is_active() or float(enc.get("loot_s", 0.0)) < 10.0:
+			return
+		_say("plan_loot", 0, 60.0))
+
+
+## Starcie na ciężkim odcinku trzyma pole bezpieczne przez całą serię (także w oddechach).
+func _plan_safe() -> bool:
+	return sim.plan_encounters != null and sim.plan_encounters.wants_safe_zone()
+
+
+func _on_plan_encounter_started(enc: Dictionary) -> void:
+	sfx.play("warn")
+	_plan_window_seen = false
+	if int(enc["kind"]) == PlanEncounters.Kind.RAID:
+		return
+	var c := sim.convoys
+	var band := TargetBand.range_text(c.plan_target_w, c.plan_tol, c.plan_tol)
+	if bool(enc["column"]):
+		hud.show_message("JAZDA W KOLUMNIE: %s\nTrzymaj %s, a utrzymasz się przy sprzęgu" % [str(c.info["name"]).to_upper(), band], 4.0)
+		_say("plan_column_start", 2)
+	else:
+		hud.show_message("POŚCIG: %s\nKonwój jedzie rytmem planu – trzymaj %s" % [str(c.info["name"]).to_upper(), band], 4.0)
+		_say("plan_convoy_start", 2)
+
+
+func _on_plan_convoy_finished(result: Dictionary) -> void:
+	match int(result["outcome"]):
+		ConvoyDirector.Outcome.CAPTURED:
+			var extra := "  ·  ŁUP ×1,5" if bool(result.get("jackpot", false)) else ""
+			hud.show_message("GALERA PRZEJĘTA!%s\n+%d złomu  ·  +%d paliwa  ·  +%d do załogi" % [extra, int(result["scrap"]), int(result["fuel"]), int(result["freed"])], 5.0)
+			camera.shake(0.6)
+			sfx.play("fanfare")
+			_say("plan_captured", 2)
+		ConvoyDirector.Outcome.PARTIAL:
+			hud.show_message("SWORZEŃ NIE PUŚCIŁ\nZ wozu wypadły resztki: +%d złomu" % int(result["scrap"]), 4.0)
+			_say("plan_partial", 2)
+		_:
+			hud.show_message("KONWÓJ UCIEKŁ\nZa mało czasu w widełkach planu", 3.5)
+			_say("plan_lost", 2)
+
+
+## Panel konwoju w treningu: schemat kolumny, postęp sworznia i wskazówka „wróć w widełki”.
+func _update_plan_convoy_hud(c: ConvoyDirector) -> void:
+	var rel := c.rel_m()
+	var beside := absf(sim.lanes.x_m - c.galley.x) > 1.8
+	var band := TargetBand.range_text(c.plan_target_w, c.plan_tol, c.plan_tol)
+	var cut := roundi(c.plan_cut_progress() * 100.0)
+	var col := Palette.UI_ACCENT if c.pace_fast else Palette.UI_SCRAP
+	var order := ""
+	if not beside:
+		order = "Zjedź z pasa kolumny – zderzasz się z wagonami"
+	elif c.open_window() == 2:
+		col = Palette.UI_GOOD
+		order = "PRZY SPRZĘGU – działko piłuje sworzeń: %d%%" % cut
+	elif c.plan_band == TargetBand.Status.BELOW:
+		col = Palette.UI_BAD
+		order = "ZA SŁABO – konwój odjeżdża. Wróć do %s" % band
+	elif c.plan_band == TargetBand.Status.ABOVE:
+		col = Palette.UI_BAD
+		order = "ZA MOCNO – mijasz sprzęg. Zejdź do %s" % band
+	else:
+		order = "Dojeżdżasz do sprzęgu (%d m)" % ceili(absf(c.plan_station_m))
+	var pace := "%s · %s · krok jeszcze %d s" % ["KONWÓJ GNA" if c.pace_fast else "KONWÓJ HAMUJE", band, ceili(c.pace_left_s())]
+	if not c.jackpot and c.tractor != null and c.tractor.is_alive() and c.tractor.exposed:
+		pace += "\nPrawa gałka: wyceluj w ciągnik po łup ×1,5"
+	var title := "%s  ·  w klatce: %d  ·  do końca odcinka %s" % [str(c.info["name"]).to_upper(), c.freed_now(), UiStyle.clock(c.plan_time_left_s())]
+	hud.update_convoy({
+		"title": title, "status": "%s\n%s" % [order, pace], "color": col, "rel": rel, "beside": beside,
+		"has_guard": c.guard_attached, "has_tractor": c.tractor_attached and c.tractor.is_alive(),
+		"hitch_rear": c.hitch_rear.is_alive(), "hitch_front": c.hitch_front.is_alive(),
+		"guard_hp": float(c.guard.hp) / c.guard.max_hp, "tractor_hp": float(c.tractor.hp) / c.tractor.max_hp,
+		"hitch_rear_hp": float(c.hitch_rear.hp) / c.hitch_rear.max_hp, "hitch_front_hp": float(c.hitch_front.hp) / c.hitch_front.max_hp,
+		"window": c.open_window(), "board": -1.0,
+	})
+	hud.update_challenge("SWORZEŃ %d%% · %s · %s" % [cut, "GNA" if c.pace_fast else "HAMUJE", band], col)
+	if c.open_window() == 2 and not _plan_window_seen:
+		_plan_window_seen = true
+		_say("plan_window", 1, 30.0)
+	elif _plan_window_seen and not _plan_hint_said and c.plan_elapsed_s > 25.0 and not c.jackpot:
+		_plan_hint_said = true
+		_say("plan_tractor_hint", 0)
+
+
 # --- To, co ma wciągać: passa, zlecenia, skrzynie, uniki, rekordy ---------------
 
 var _record_checked: Dictionary = {}
@@ -727,9 +867,11 @@ var _record_t := 0.0
 
 
 func _setup_engagement() -> void:
+	var pe := sim.plan_encounters
 	sim.contracts.setup(sim.expedition.duration_s / 60.0, App.ftp_w(), App.run_seed(), {
-		"combat": sim.combat.enabled, "convoys": sim.convoys.enabled and not App.options.convoy_test,
-		"raids": sim.raids.enabled, "workout": workout != null,
+		"combat": sim.combat.enabled,
+		"convoys": (sim.convoys.enabled and not App.options.convoy_test) or (pe != null and pe.has_kind(PlanEncounters.Kind.CONVOY)),
+		"raids": sim.raids.enabled or (pe != null and pe.has_kind(PlanEncounters.Kind.RAID)), "workout": workout != null,
 	})
 	sim.contracts.completed.connect(func(c: Dictionary) -> void:
 		sfx.play("fanfare")
@@ -836,7 +978,9 @@ func _on_raider_spawned(r: RaiderModel) -> void:
 
 ## Gadki w tle: fabuła, gdy nic się nie dzieje, oraz uwagi do kadencji i widełek mocy.
 func _tick_chatter(delta: float, power_w: float) -> void:
-	var busy := sim.convoys.is_active() or sim.raids.state != RaidDirector.State.IDLE or sim.challenges.is_active()
+	var busy := sim.convoys.is_active() or sim.raids.state != RaidDirector.State.IDLE or sim.challenges.is_active() or (sim.plan_encounters != null and sim.plan_encounters.is_active())
+	# W konwoju z planu „za mocno / za słabo” komentuje się po swojemu (odjeżdża / mijasz sprzęg).
+	var in_plan_convoy := sim.convoys.planned
 	_lore_left_s -= delta
 	if _lore_left_s <= 0.0 and not busy and not hud.head_busy() and sim.vehicle.speed_mps > 2.0:
 		_lore_left_s = 65.0
@@ -855,11 +999,17 @@ func _tick_chatter(delta: float, power_w: float) -> void:
 	_overheat_s = _overheat_s + delta if band == TargetBand.Status.ABOVE else 0.0
 	if _overheat_s > 6.0:
 		_overheat_s = 0.0
-		_say("overheat", 1, 75.0)
+		if in_plan_convoy:
+			_say("plan_ahead", 1, 45.0)
+		else:
+			_say("overheat", 1, 75.0)
 	_weak_s = _weak_s + delta if band == TargetBand.Status.BELOW and (busy or workout != null) else 0.0
-	if _weak_s > 12.0:
+	if _weak_s > (6.0 if in_plan_convoy else 12.0):
 		_weak_s = 0.0
-		_say("weak", 1, 90.0)
+		if in_plan_convoy:
+			_say("plan_behind", 1, 45.0)
+		else:
+			_say("weak", 1, 90.0)
 
 
 # --- Tryb wolny: wyzwania (etap 6) ---------------------------------------------
