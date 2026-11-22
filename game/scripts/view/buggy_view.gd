@@ -2,18 +2,29 @@ class_name BuggyView
 extends Node3D
 ## Jednoosiowy buggy z pedałowym generatorem (z prymitywów): dwa duże koła na jednej osi,
 ## płoza z przodu, klatka z rur, kierowca kręcący korbą generatora (tempo = kadencja).
+## Uwolnieni pedalarze siedzą na ławkach nad kołami (po dwie na każdą oś) i kręcą korbami
+## spiętymi łańcuchem z piastą koła – w tym samym rytmie co kierowca.
 ## Widok tylko odwzorowuje stan symulacji: pozycję w pasie, prędkość, przechył, uderzenia.
 
 const WHEEL_RADIUS := 0.66
+const MAIN_AXLE_Z := 0.55
 ## Oś korby generatora w układzie nadwozia i promień pedałów.
-const CRANK_CENTER := Vector3(0, 1.0, -0.55)
-const CRANK_RADIUS := 0.16
+const CRANK_CENTER := Vector3(0, 1.0, -0.42)
+const CRANK_RADIUS := 0.17
+const PEDAL_SPREAD := 0.36
+## Ławka załogi: korba i siodełko względem pokładu nad kołem.
+const SEAT_CRANK := Vector3(0, 0.33, -0.3)
+const SEAT_HIP := Vector3(0, 0.72, 0.36)
+const SEAT_BAR := Vector3(0, 0.85, -0.22)
+const CREW_PEDAL_SPREAD := 0.17
 
 var _body: Node3D
 var _wheels: Array[Node3D] = []
 var _crank: Node3D
-var _thighs: Array[MeshInstance3D] = []
-var _shins: Array[MeshInstance3D] = []
+var _driver: Pedaller
+var _crew: Array[Pedaller] = []
+var _seat_cranks: Array[Node3D] = []
+var _seat_count := 0
 var _flag: Node3D
 var _dust: CPUParticles3D
 var _coil_mat: ShaderMaterial
@@ -38,7 +49,8 @@ var _time := 0.0
 
 
 func _ready() -> void:
-	_build()
+	if _body == null:
+		_build()
 
 
 func sync(sim: RunSimulation, cadence_rpm: float, power_w: float, delta: float) -> void:
@@ -48,9 +60,10 @@ func sync(sim: RunSimulation, cadence_rpm: float, power_w: float, delta: float) 
 	_wheel_angle -= v / WHEEL_RADIUS * delta
 	for w in _wheels:
 		w.rotation.x = _wheel_angle
-	_crank_angle += cadence_rpm / 60.0 * TAU * delta
+	# Korba kręci się „do przodu” (jak koła): górny pedał idzie w stronę maski.
+	_crank_angle -= cadence_rpm / 60.0 * TAU * delta
 	_crank.rotation.x = _crank_angle
-	_pose_legs()
+	_pose_riders(power_w)
 	# Przechył przy zmianie pasa, „nurkowanie” przy hamowaniu/przyspieszaniu.
 	var roll := clampf(-sim.lanes.lateral_velocity_mps * 0.03, -0.22, 0.22)
 	var accel := (v - _prev_speed) / maxf(delta, 1e-4)
@@ -114,6 +127,8 @@ func muzzle_flash() -> void:
 
 ## Moduły z garażu (etap 3) – każdy widocznie zmienia sylwetkę pojazdu.
 func apply_loadout(loadout: Loadout) -> void:
+	if _body == null:
+		_build()
 	var old_mods := _body.get_node_or_null("Modules")
 	if old_mods != null:
 		_forget_wheels_under(old_mods)
@@ -151,14 +166,14 @@ func apply_loadout(loadout: Loadout) -> void:
 		mods.add_child(LowPoly.box(Vector3(1.3, 0.55, 0.9), rust, Vector3(0, 1.05, 1.9)))
 		mods.add_child(LowPoly.cylinder(0.3, 1.0, Palette.mat(Palette.PAINT_RED, 0.7, 0.3), Vector3(0, 1.62, 1.9), Vector3(0, 0, PI * 0.5), 10))
 
-	# Generator: kolejne cewki i żebra chłodzące.
+	# Generator: kolejne cewki i żebra chłodzące – przed korbą, żeby nie wchodziły pod stopy.
 	var gen := loadout.level(UpgradeCatalog.GENERATOR)
 	for i in gen:
 		var side := -1.0 if i % 2 == 0 else 1.0
 		var row := floori(i / 2.0)
-		mods.add_child(LowPoly.cylinder(0.14, 0.4, _coil_mat, Vector3(side * 0.42, 1.0 + row * 0.3, -0.55), Vector3(0, 0, PI * 0.5), 10))
+		mods.add_child(LowPoly.cylinder(0.14, 0.4, _coil_mat, Vector3(side * 0.3, 1.02 + row * 0.28, -0.88), Vector3(0, 0, PI * 0.5), 10))
 		for f in 3:
-			mods.add_child(LowPoly.box(Vector3(0.04, 0.3, 0.3), steel, Vector3(side * (0.3 + f * 0.09), 1.0 + row * 0.3, -0.55)))
+			mods.add_child(LowPoly.box(Vector3(0.04, 0.3, 0.3), steel, Vector3(side * (0.16 + f * 0.09), 1.02 + row * 0.28, -0.88)))
 
 	# Pancerz: burty, osłona przodu, na końcu pancerna szyba.
 	var armor := loadout.level(UpgradeCatalog.ARMOR)
@@ -172,9 +187,11 @@ func apply_loadout(loadout: Loadout) -> void:
 		for side: float in [-1.0, 1.0]:
 			mods.add_child(LowPoly.box(Vector3(0.08, 0.5, 0.9), rust, Vector3(side * 0.74, 1.6, 0.3), Vector3(0, 0, side * 0.12)))
 	if armor >= 3:
-		mods.add_child(LowPoly.box(Vector3(1.0, 0.6, 0.07), frame, Vector3(0, 1.5, -0.7), Vector3(-0.45, 0, 0)))
-		mods.add_child(LowPoly.box(Vector3(0.6, 0.1, 0.08), Palette.glow(Color("9fe8ff"), 0.5), Vector3(0, 1.55, -0.74), Vector3(-0.45, 0, 0)))
-		mods.add_child(LowPoly.box(Vector3(1.1, 0.06, 0.9), rust, Vector3(0, 2.12, 0.5)))
+		mods.add_child(LowPoly.box(Vector3(1.0, 0.6, 0.07), frame, Vector3(0, 1.5, -0.78), Vector3(-0.45, 0, 0)))
+		mods.add_child(LowPoly.box(Vector3(0.6, 0.1, 0.08), Palette.glow(Color("9fe8ff"), 0.5), Vector3(0, 1.55, -0.82), Vector3(-0.45, 0, 0)))
+		# Zamiast dachu (zasłaniałby kierowcę) – pancerne nakładki na błotnikach.
+		for side: float in [-1.0, 1.0]:
+			mods.add_child(LowPoly.box(Vector3(0.55, 0.06, 0.5), rust, Vector3(side * 1.08, 1.47, 1.0), Vector3(0.25, 0, 0)))
 
 	# Bateria kondensatorów za fotelem.
 	var cap := loadout.level(UpgradeCatalog.CAPACITOR)
@@ -200,13 +217,15 @@ func apply_loadout(loadout: Loadout) -> void:
 			mods.add_child(LowPoly.cylinder(0.09, 0.55, accent, Vector3(side * 0.82, 0.95, 0.4 + k * 0.3), Vector3(0, 0, side * 0.4), 8))
 			mods.add_child(LowPoly.cylinder(0.04, 0.7, steel, Vector3(side * 0.82, 0.95, 0.4 + k * 0.3), Vector3(0, 0, side * 0.4), 6))
 
-	# Chwytak: wysięgnik z hakiem (na 2. poziomie po obu stronach).
+	# Chwytak: wysięgnik z hakiem (na 2. poziomie po obu stronach), przed ławkami załogi.
 	var grab := loadout.level(UpgradeCatalog.GRABBER)
 	for g in grab:
 		var side := 1.0 if g == 0 else -1.0
-		mods.add_child(LowPoly.tube(Vector3(side * 0.6, 1.7, 0.3), Vector3(side * 1.7, 1.5, -0.3), 0.05, frame))
-		mods.add_child(LowPoly.tube(Vector3(side * 1.7, 1.5, -0.3), Vector3(side * 1.95, 0.45, -0.5), 0.035, steel))
-		mods.add_child(LowPoly.box(Vector3(0.3, 0.08, 0.3), Palette.glow(Palette.SCRAP_GLOW, 0.8), Vector3(side * 1.95, 0.4, -0.5)))
+		mods.add_child(LowPoly.tube(Vector3(side * 0.62, 1.12, -0.85), Vector3(side * 1.75, 1.42, -0.7), 0.05, frame))
+		mods.add_child(LowPoly.tube(Vector3(side * 1.75, 1.42, -0.7), Vector3(side * 1.95, 0.45, -0.72), 0.035, steel))
+		mods.add_child(LowPoly.box(Vector3(0.3, 0.08, 0.3), Palette.glow(Palette.SCRAP_GLOW, 0.8), Vector3(side * 1.95, 0.4, -0.72)))
+
+	_build_crew(mods, loadout)
 
 	# Dopalacz: zaplombowane kanistry czystego paliwa i dysza z tyłu (jeden jest zawsze).
 	var boost := loadout.level(UpgradeCatalog.BOOSTER)
@@ -340,7 +359,6 @@ func _build() -> void:
 	var rim := Palette.mat(Palette.METAL, 0.4, 0.7)
 	var leather := Palette.mat(Color("3b2f27"))
 	var cloth := Palette.mat(Color("6a5038"))
-	var skin := Palette.mat(Color("b98562"))
 	_coil_mat = Palette.glow(Palette.GENERATOR_GLOW, 1.0).duplicate() as ShaderMaterial
 
 	# Jedna oś z dwoma wielkimi kołami terenowymi.
@@ -390,23 +408,24 @@ func _build() -> void:
 		_body.add_child(LowPoly.cylinder(0.12, 0.16, frame, Vector3(side * 0.42, 0.98, -1.74), Vector3(PI * 0.5, 0, 0), 8))
 		_body.add_child(LowPoly.cylinder(0.09, 0.03, lamp, Vector3(side * 0.42, 0.98, -1.83), Vector3(PI * 0.5, 0, 0), 8))
 
-	# Fotel i klatka bezpieczeństwa z dachem pod wieżyczkę.
+	# Fotel i otwarta klatka bezpieczeństwa: bez dachu, żeby z kamery było widać kierowcę.
 	_body.add_child(LowPoly.box(Vector3(0.55, 0.12, 0.55), leather, Vector3(0, 1.05, 0.35)))
 	_body.add_child(LowPoly.box(Vector3(0.55, 0.65, 0.1), leather, Vector3(0, 1.38, 0.63), Vector3(-0.2, 0, 0)))
 	var cage := [
 		[Vector3(-0.62, 0.75, 0.8), Vector3(-0.5, 2.05, 0.55)],
 		[Vector3(0.62, 0.75, 0.8), Vector3(0.5, 2.05, 0.55)],
 		[Vector3(-0.5, 2.05, 0.55), Vector3(0.5, 2.05, 0.55)],
-		[Vector3(-0.62, 0.75, -0.95), Vector3(-0.5, 1.75, -0.35)],
-		[Vector3(0.62, 0.75, -0.95), Vector3(0.5, 1.75, -0.35)],
-		[Vector3(-0.5, 1.75, -0.35), Vector3(-0.5, 2.05, 0.55)],
-		[Vector3(0.5, 1.75, -0.35), Vector3(0.5, 2.05, 0.55)],
-		[Vector3(-0.5, 1.75, -0.35), Vector3(0.5, 1.75, -0.35)],
+		[Vector3(-0.62, 0.75, -0.95), Vector3(-0.5, 2.0, -0.42)],
+		[Vector3(0.62, 0.75, -0.95), Vector3(0.5, 2.0, -0.42)],
+		[Vector3(-0.5, 2.0, -0.42), Vector3(-0.5, 2.05, 0.55)],
+		[Vector3(0.5, 2.0, -0.42), Vector3(0.5, 2.05, 0.55)],
+		[Vector3(-0.5, 2.0, -0.42), Vector3(0.5, 2.0, -0.42)],
 		[Vector3(-0.62, 0.75, 0.8), Vector3(0.5, 2.05, 0.55)],
 	]
 	for c in cage:
 		_body.add_child(LowPoly.tube(c[0], c[1], 0.05, frame))
-	_body.add_child(LowPoly.box(Vector3(1.0, 0.05, 0.85), rust, Vector3(0, 2.07, 0.12), Vector3(-0.3, 0, 0)))
+	# Płyta pod wieżyczkę na przednim pałąku.
+	_body.add_child(LowPoly.box(Vector3(0.75, 0.05, 0.42), rust, Vector3(0, 2.04, -0.42)))
 
 	# Generator z korbą przed kierowcą: cewki świecą mocniej przy większej mocy.
 	var gen := Node3D.new()
@@ -419,55 +438,19 @@ func _build() -> void:
 	_crank = Node3D.new()
 	gen.add_child(_crank)
 	for side: float in [-1.0, 1.0]:
-		_crank.add_child(LowPoly.box(Vector3(0.05, 0.34, 0.06), rim, Vector3(side * 0.3, side * 0.08, 0.0)))
-		_crank.add_child(LowPoly.box(Vector3(0.16, 0.04, 0.09), accent, Vector3(side * 0.36, CRANK_RADIUS * side, 0.0)))
-	_body.add_child(LowPoly.tube(Vector3(-0.25, 1.0, -0.5), Vector3(-0.95, WHEEL_RADIUS, axle_z), 0.03, _coil_mat))
-	_body.add_child(LowPoly.tube(Vector3(0.25, 1.0, -0.5), Vector3(0.95, WHEEL_RADIUS, axle_z), 0.03, _coil_mat))
+		_crank.add_child(LowPoly.box(Vector3(0.05, CRANK_RADIUS * 2.0 + 0.04, 0.06), rim, Vector3(side * 0.3, 0.0, 0.0)))
+		_crank.add_child(LowPoly.box(Vector3(0.16, 0.04, 0.1), accent, Vector3(side * PEDAL_SPREAD, CRANK_RADIUS * side, 0.0)))
+	_body.add_child(LowPoly.tube(CRANK_CENTER + Vector3(-0.25, 0, -0.05), Vector3(-0.95, WHEEL_RADIUS, axle_z), 0.03, _coil_mat))
+	_body.add_child(LowPoly.tube(CRANK_CENTER + Vector3(0.25, 0, -0.05), Vector3(0.95, WHEEL_RADIUS, axle_z), 0.03, _coil_mat))
+	# Kierownica na kolumnie nad generatorem.
+	var bar := Vector3(0, 1.36, -0.38)
+	_body.add_child(LowPoly.tube(CRANK_CENTER + Vector3(0, 0.2, 0.02), bar, 0.035, frame))
+	_body.add_child(LowPoly.tube(bar + Vector3(-0.34, 0.04, 0.04), bar + Vector3(0.34, 0.04, 0.04), 0.03, frame))
 
-	# Kierowca: pochylony tułów, naramienniki z blachy, kask z goglami, chusta.
-	var rider := Node3D.new()
-	rider.position = Vector3(0, 1.1, 0.3)
-	_body.add_child(rider)
-	rider.add_child(LowPoly.box(Vector3(0.46, 0.62, 0.3), cloth, Vector3(0, 0.4, -0.06), Vector3(-0.35, 0, 0)))
-	rider.add_child(LowPoly.box(Vector3(0.5, 0.2, 0.2), leather, Vector3(0, 0.26, 0.06), Vector3(-0.35, 0, 0)))
-	for side: float in [-1.0, 1.0]:
-		rider.add_child(LowPoly.box(Vector3(0.2, 0.08, 0.26), rust, Vector3(side * 0.28, 0.7, -0.18), Vector3(-0.3, 0, side * -0.35)))
-		rider.add_child(LowPoly.tube(Vector3(side * 0.26, 0.62, -0.18), Vector3(side * 0.34, 0.42, -0.5), 0.06, cloth))
-		rider.add_child(LowPoly.tube(Vector3(side * 0.34, 0.42, -0.5), Vector3(side * 0.3, 0.22, -0.78), 0.05, skin))
-	var head := MeshInstance3D.new()
-	var sphere := SphereMesh.new()
-	sphere.radius = 0.17
-	sphere.height = 0.34
-	sphere.radial_segments = 8
-	sphere.rings = 4
-	head.mesh = sphere
-	head.material_override = skin
-	head.position = Vector3(0, 0.86, -0.26)
-	rider.add_child(head)
-	var helmet := MeshInstance3D.new()
-	var hs := SphereMesh.new()
-	hs.radius = 0.2
-	hs.height = 0.26
-	hs.radial_segments = 8
-	hs.rings = 3
-	hs.is_hemisphere = true
-	helmet.mesh = hs
-	helmet.material_override = frame
-	helmet.position = Vector3(0, 0.89, -0.26)
-	rider.add_child(helmet)
-	rider.add_child(LowPoly.box(Vector3(0.06, 0.1, 0.36), accent, Vector3(0, 1.01, -0.26)))
-	rider.add_child(LowPoly.box(Vector3(0.3, 0.07, 0.06), Palette.glow(Color("9fe8ff"), 0.8), Vector3(0, 0.87, -0.42)))
-	rider.add_child(LowPoly.box(Vector3(0.36, 0.1, 0.2), Palette.mat(Palette.PAINT_RED), Vector3(0, 0.7, -0.2)))
-	rider.add_child(LowPoly.box(Vector3(0.7, 0.05, 0.05), frame, Vector3(0, 0.2, -0.78)))
-	# Nogi: udo i łydka prowadzone za pedałami (ustawiane co klatkę w sync).
-	for i in 2:
-		var thigh := LowPoly.unit_tube(0.085, cloth)
-		var shin := LowPoly.unit_tube(0.07, leather)
-		_body.add_child(thigh)
-		_body.add_child(shin)
-		_thighs.append(thigh)
-		_shins.append(shin)
-	_pose_legs()
+	# Kierowca: kask z pomarańczowym grzebieniem, bursztynowe gogle, czerwona chusta.
+	_driver = HumanFactory.pedaller(HumanFactory.DRIVER_LOOK, Vector3(0, 1.19, 0.28), CRANK_CENTER, CRANK_RADIUS, PEDAL_SPREAD, bar + Vector3(0, 0.04, 0.04), 0.3, 0.6)
+	_driver.name = "Driver"
+	_body.add_child(_driver)
 
 	# Tył: kanistry, zapasowa opona, zrolowany koc.
 	for side: float in [-1.0, 1.0]:
@@ -486,9 +469,9 @@ func _build() -> void:
 	_body.add_child(spare)
 	_body.add_child(LowPoly.cylinder(0.14, 0.9, cloth, Vector3(0, 1.85, 0.7), Vector3(0, 0, PI * 0.5), 8))
 
-	# Wieżyczka na dachu klatki: podstawa + lufa, obraca się do celu.
+	# Wieżyczka na przednim pałąku klatki (nie zasłania kierowcy), obraca się do celu.
 	_turret = Node3D.new()
-	_turret.position = Vector3(0, 2.14, 0.1)
+	_turret.position = Vector3(0, 2.1, -0.42)
 	_body.add_child(_turret)
 	_turret.add_child(LowPoly.cylinder(0.28, 0.16, frame, Vector3.ZERO, Vector3.ZERO, 10))
 	_turret.add_child(LowPoly.box(Vector3(0.36, 0.24, 0.46), rust, Vector3(0, 0.18, 0.0)))
@@ -592,22 +575,118 @@ func _build() -> void:
 	add_child(_dust)
 
 
-## Nogi kierowcy: biodro stałe, stopa na pedale, kolano z prostej kinematyki odwrotnej.
-func _pose_legs() -> void:
-	const THIGH := 0.56
-	const SHIN := 0.56
-	for i in _thighs.size():
-		var side := -1.0 if i == 0 else 1.0
-		var hip := Vector3(side * 0.16, 1.22, 0.3)
-		var pedal := CRANK_CENTER + Vector3(side * 0.36, side * CRANK_RADIUS * cos(_crank_angle), side * CRANK_RADIUS * sin(_crank_angle))
-		var v := Vector2(pedal.z - hip.z, pedal.y - hip.y)
-		var dist := clampf(v.length(), 0.25, THIGH + SHIN - 0.01)
-		var base := v.angle()
-		var bend := acos(clampf((THIGH * THIGH + dist * dist - SHIN * SHIN) / (2.0 * THIGH * dist), -1.0, 1.0))
-		# Z dwóch rozwiązań wybieramy kolano wyżej.
-		var a1 := Vector2.from_angle(base + bend) * THIGH
-		var a2 := Vector2.from_angle(base - bend) * THIGH
-		var k2 := a1 if a1.y > a2.y else a2
-		var knee := Vector3(side * 0.26, hip.y + k2.y, hip.z + k2.x)
-		LowPoly.place_tube(_thighs[i], hip, knee)
-		LowPoly.place_tube(_shins[i], knee, pedal)
+## Kierowca i załoga kręcą w rytmie kadencji gracza (załoga z lekkim przesunięciem faz).
+## Przy dużej mocy tułowie kołyszą się mocniej – widać, że jest ciężko.
+func _pose_riders(power_w: float) -> void:
+	var effort := clampf(power_w / 320.0, 0.0, 1.0)
+	if _driver != null:
+		_driver.rock = 0.02 + 0.05 * effort
+		_driver.pose(_crank_angle)
+	for i in _seat_cranks.size():
+		_seat_cranks[i].rotation.x = _crank_angle + _seat_phase(i)
+	for i in _crew.size():
+		_crew[i].rock = 0.025 + 0.05 * effort
+		_crew[i].pose(_crank_angle + _seat_phase(i))
+
+
+func _seat_phase(i: int) -> float:
+	return 0.35 * float(i % 3) - 0.2 * float(i / 3.0)
+
+
+## Ile pedalarzy załogi widać na pojeździe (bez kierowcy).
+func crew_count() -> int:
+	return _crew.size()
+
+
+## Ile ławek (siodełek z korbą) ma obecne podwozie.
+func seat_count() -> int:
+	return _seat_count
+
+
+func driver() -> Pedaller:
+	return _driver
+
+
+## Ławki załogi: po dwie na każdą oś, nad kołami (główna oś, przednia, tylna).
+## Każdy wpis: środek koła "wheel", promień "radius" i czy pokład to błotnik "fender".
+static func crew_seat_layout(chassis: int) -> Array[Dictionary]:
+	var seats: Array[Dictionary] = []
+	var axles: Array[Dictionary] = [{"x": 1.08, "z": MAIN_AXLE_Z, "r": WHEEL_RADIUS, "fender": true}]
+	if chassis >= 1:
+		axles.append({"x": 1.0, "z": -1.6, "r": 0.5, "fender": false})
+	if chassis >= 2:
+		axles.append({"x": 1.05, "z": 1.95, "r": 0.6, "fender": false})
+	for a in axles:
+		for side: float in [-1.0, 1.0]:
+			seats.append({"wheel": Vector3(side * float(a["x"]), float(a["r"]), float(a["z"])), "radius": float(a["r"]), "fender": bool(a["fender"]), "side": side})
+	return seats
+
+
+## Ławki z korbami nad kołami i tylu pedalarzy, ilu jest w aktywnej załodze.
+func _build_crew(mods: Node3D, loadout: Loadout) -> void:
+	_crew.clear()
+	_seat_cranks.clear()
+	var layout := crew_seat_layout(loadout.level(UpgradeCatalog.CHASSIS))
+	_seat_count = layout.size()
+	var active := mini(loadout.active_crew(), _seat_count)
+	var kit := MeshKit.new()
+	for i in layout.size():
+		var seat: Dictionary = layout[i]
+		var w: Vector3 = seat["wheel"]
+		var side: float = seat["side"]
+		var deck := Vector3(w.x, 2.0 * float(seat["radius"]) + 0.12, w.z)
+		var crank := deck + SEAT_CRANK
+		var hip := deck + SEAT_HIP
+		var bar := deck + SEAT_BAR
+		_add_seat_frame(kit, deck, crank, hip, bar, w, side, not bool(seat["fender"]))
+		var cr := Node3D.new()
+		cr.position = crank
+		var arms := MeshKit.new()
+		arms.color(HumanFactory.uv(HumanFactory.C.IRON))
+		for s: float in [-1.0, 1.0]:
+			arms.box(Vector3(0.035, CRANK_RADIUS * 2.0 + 0.04, 0.05), MeshKit.xf(Vector3(s * (CREW_PEDAL_SPREAD - 0.05), 0, 0)))
+			arms.color(HumanFactory.uv(HumanFactory.C.RUBBER))
+			arms.box(Vector3(0.1, 0.03, 0.08), MeshKit.xf(Vector3(s * CREW_PEDAL_SPREAD, s * CRANK_RADIUS, 0)))
+			arms.color(HumanFactory.uv(HumanFactory.C.IRON))
+		var arms_mi := LowPoly.mesh_instance(arms.commit(), HumanFactory.material())
+		cr.add_child(arms_mi)
+		mods.add_child(cr)
+		_seat_cranks.append(cr)
+		if i < active:
+			var p := HumanFactory.pedaller(HumanFactory.crew_look(i), hip, crank, CRANK_RADIUS, CREW_PEDAL_SPREAD, bar, 0.22, 0.6)
+			p.name = "Crew%d" % i
+			mods.add_child(p)
+			_crew.append(p)
+	var frames := LowPoly.mesh_instance(kit.commit(), HumanFactory.material())
+	frames.name = "CrewSeats"
+	mods.add_child(frames)
+	_pose_riders(0.0)
+
+
+## Rama ławki: pokład nad kołem, sztyca z siodełkiem, kierownica, obudowa korby i łańcuch
+## do piasty koła (napęd idzie prosto na koło). Wszystko w jednej siatce.
+func _add_seat_frame(kit: MeshKit, deck: Vector3, crank: Vector3, hip: Vector3, bar: Vector3, wheel: Vector3, side: float, own_deck: bool) -> void:
+	if own_deck:
+		kit.color(HumanFactory.uv(HumanFactory.C.RUST))
+		kit.box(Vector3(0.5, 0.05, 1.15), MeshKit.xf(deck + Vector3(0, -0.02, 0.05)))
+		kit.color(HumanFactory.uv(HumanFactory.C.LEATHER_DARK))
+		kit.tube(deck + Vector3(-side * 0.22, -0.03, 0.0), Vector3(wheel.x * 0.62, deck.y - 0.35, wheel.z), 0.035, 0.035)
+	kit.color(HumanFactory.uv(HumanFactory.C.LEATHER_DARK))
+	# Sztyca i siodełko.
+	kit.tube(Vector3(hip.x, deck.y, hip.z - 0.05), Vector3(hip.x, hip.y - 0.12, hip.z), 0.03, 0.03)
+	kit.color(HumanFactory.uv(HumanFactory.C.LEATHER))
+	kit.tapered_box(Vector2(0.11, 0.13), Vector2(0.09, 0.12), 0.06, MeshKit.xf(Vector3(hip.x, hip.y - 0.1, hip.z + 0.02)))
+	# Kierownica z kolumną od obudowy korby.
+	kit.color(HumanFactory.uv(HumanFactory.C.LEATHER_DARK))
+	kit.tube(crank + Vector3(0, 0.06, 0), bar, 0.03, 0.025)
+	kit.tube(bar + Vector3(-0.26, 0.03, 0.03), bar + Vector3(0.26, 0.03, 0.03), 0.022, 0.022)
+	kit.tube(crank + Vector3(0, -0.06, 0.04), Vector3(crank.x, deck.y, crank.z + 0.15), 0.03, 0.03)
+	# Zębatka korby i łańcuch po zewnętrznej stronie koła.
+	kit.color(HumanFactory.uv(HumanFactory.C.IRON))
+	kit.frustum(Vector2(0.09, 0.09), Vector2(0.09, 0.09), 0.1, MeshKit.xf(crank, Vector3(0, 0, PI * 0.5)), 10)
+	var out := side * 0.27
+	kit.color(HumanFactory.uv(HumanFactory.C.BLACK))
+	kit.tube(crank + Vector3(side * 0.08, 0.07, 0), Vector3(wheel.x + out, wheel.y + 0.1, wheel.z), 0.018, 0.018, 4)
+	kit.tube(crank + Vector3(side * 0.08, -0.07, 0), Vector3(wheel.x + out, wheel.y - 0.1, wheel.z), 0.018, 0.018, 4)
+	kit.color(HumanFactory.uv(HumanFactory.C.IRON))
+	kit.frustum(Vector2(0.13, 0.13), Vector2(0.13, 0.13), 0.04, MeshKit.xf(Vector3(wheel.x + out, wheel.y, wheel.z), Vector3(0, 0, PI * 0.5)), 10)

@@ -13,6 +13,8 @@ var _departure: Node3D
 var _arrival: Node3D
 var _arrival_d := -1.0
 var _people: Array[Node3D] = []
+## 0 = stoi z pochodnią, 1 = macha jedną ręką, 2 = macha obiema i podskakuje.
+var _people_mode: Array[int] = []
 var _flames: Array[Node3D] = []
 var _time := 0.0
 
@@ -45,8 +47,11 @@ func sync(sim: RunSimulation, delta: float) -> void:
 	# Ludzie machają, ogień migocze.
 	for i in _people.size():
 		if is_instance_valid(_people[i]):
-			_people[i].position.y = absf(sin(_time * 5.0 + i * 1.7)) * 0.25
-			_people[i].rotation.z = sin(_time * 6.0 + i) * 0.12
+			var mode := _people_mode[i]
+			_people[i].position.y = absf(sin(_time * 5.0 + i * 1.7)) * (0.18 if mode == 2 else 0.03)
+			_people[i].rotation.y = sin(_time * 1.3 + i) * 0.15
+			if mode > 0:
+				HumanFactory.wave_person(_people[i], _time + i * 0.7, 1.0, mode == 2)
 	for i in _flames.size():
 		if is_instance_valid(_flames[i]):
 			var k := 1.0 + 0.25 * sin(_time * 17.0 + i * 2.3)
@@ -54,7 +59,14 @@ func sync(sim: RunSimulation, delta: float) -> void:
 
 
 func _prune() -> void:
-	_people = _people.filter(func(n: Node3D) -> bool: return is_instance_valid(n) and not n.is_queued_for_deletion())
+	var keep: Array[Node3D] = []
+	var modes: Array[int] = []
+	for i in _people.size():
+		if is_instance_valid(_people[i]) and not _people[i].is_queued_for_deletion():
+			keep.append(_people[i])
+			modes.append(_people_mode[i])
+	_people = keep
+	_people_mode = modes
 	_flames = _flames.filter(func(n: Node3D) -> bool: return is_instance_valid(n) and not n.is_queued_for_deletion())
 
 
@@ -159,19 +171,30 @@ func _build_yard(root: Node3D, dir: float) -> void:
 				light.omni_range = 9.0
 				light.position = p + Vector3(0, 1.6, 0)
 				root.add_child(light)
-	# Ludzie przy drodze: machają na powitanie.
-	var skins: Array[Color] = [Color("b07a58"), Color("8a5a40"), Color("c89a76"), Color("6e4a36")]
-	var rags: Array[Color] = [Color("6a5a44"), Color("1f8a82"), Color("7a6248"), Color("4e463c")]
-	for i in 12:
+	# Ludzie przy drodze: machają na powitanie, część trzyma pochodnie, dzieci podskakują.
+	var torch := Palette.glow(Color("ff9a30"), 5.0)
+	var wood := Palette.mat(Color("4a3424"), 0.9)
+	for i in 16:
 		var s := -1.0 if i % 2 == 0 else 1.0
-		var person := Node3D.new()
+		var person := HumanFactory.standing(HumanFactory.villager_look(i * 3 + int(s > 0.0)))
 		var holder := Node3D.new()
-		holder.position = Vector3(s * rng.randf_range(7.2, 9.4), 0, dir * (4.0 + i * 5.5))
+		holder.position = Vector3(s * rng.randf_range(6.0, 7.0), 0, dir * (2.5 + i * 3.4 + rng.randf_range(-0.8, 0.8)))
+		# Twarzą do drogi, lekko w stronę nadjeżdżającego.
+		holder.rotation.y = s * (PI * 0.5 + 0.35)
+		if i % 7 == 3:
+			holder.scale = Vector3.ONE * 0.68
 		holder.add_child(person)
-		person.add_child(LowPoly.box(Vector3(0.5, 0.9, 0.32), Palette.mat(rags[i % 4], 0.95), Vector3(0, 1.15, 0)))
-		person.add_child(LowPoly.box(Vector3(0.32, 0.32, 0.32), Palette.mat(skins[i % 4], 0.85), Vector3(0, 1.78, 0)))
-		for a: float in [-1.0, 1.0]:
-			person.add_child(LowPoly.box(Vector3(0.14, 0.7, 0.14), Palette.mat(rags[(i + 1) % 4], 0.95), Vector3(a * 0.14, 0.35, 0)))
-			person.add_child(LowPoly.box(Vector3(0.12, 0.7, 0.12), Palette.mat(skins[i % 4], 0.85), Vector3(a * 0.36, 1.85, 0), Vector3(0, 0, -a * 0.5)))
+		var mode := 0 if i % 5 == 4 else (2 if i % 4 == 1 else 1)
+		if mode == 0:
+			# Pochodnia w uniesionej ręce – czytelna nocą.
+			var arm := person.get_node("ArmR") as Node3D
+			arm.rotation.z = 1.9
+			arm.add_child(LowPoly.cylinder(0.03, 0.7, wood, Vector3(0.0, -0.62, 0.0), Vector3(0.3, 0, 0), 5))
+			var flame := Node3D.new()
+			flame.position = Vector3(0.0, -0.98, 0.1)
+			flame.add_child(LowPoly.box(Vector3(0.16, 0.26, 0.16), torch, Vector3.ZERO, Vector3(0, 0.6, 0)))
+			arm.add_child(flame)
+			_flames.append(flame)
 		root.add_child(holder)
 		_people.append(person)
+		_people_mode.append(mode)
