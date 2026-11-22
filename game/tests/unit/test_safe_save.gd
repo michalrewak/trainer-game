@@ -253,3 +253,9 @@ func test_settings_survive_corrupt_file_via_backup() -> void:
 	assert_eq(App._load_settings(p.get_base_dir().path_join("brak.json")), {}, "brak pliku = domyślne, bez komunikatu")
 	assert_eq(App.storage_notices.size(), 0)
 	App.storage_notices = notices_before
+
+
+func test_settings_flag_redirects_settings_file() -> void:
+	assert_eq(LaunchOptions.parse(PackedStringArray(["--settings=user://smoke_settings.json"])).settings_path, "user://smoke_settings.json")
+	assert_eq(LaunchOptions.parse(PackedStringArray(["--settings="])).settings_path, "", "puste = prawdziwe ustawienia")
+	assert_eq(LaunchOptions.new().settings_path, "")

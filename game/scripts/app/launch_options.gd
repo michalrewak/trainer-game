@@ -11,6 +11,7 @@ extends RefCounted
 ##   --seed=N           stałe ziarno trasy
 ##   --quit-on-finish   zamknij grę po zapisaniu wyniku (testy dymne)
 ##   --save=ŚCIEŻKA     inny plik postępu (np. user://smoke.json)
+##   --settings=ŚCIEŻKA inny plik ustawień (testy nie ruszają prawdziwego settings.json)
 ##   --screenshots=KAT  zapisuj zrzuty ekranu do katalogu (tylko z renderowaniem)
 ##   --shot-times=a,b   sekundy wyprawy, w których robić zrzuty (domyślnie 4,12)
 ##   --combat-test      pierwsza potyczka z gangiem już po 6 s (testy walki)
@@ -38,6 +39,7 @@ var time_scale := 1.0
 var seed_value := -1
 var quit_on_finish := false
 var save_path := "user://progress.json"
+var settings_path := ""
 var screenshot_dir := ""
 var shot_times: Array[float] = [4.0, 12.0]
 var combat_test := false
@@ -95,6 +97,9 @@ static func parse(args: PackedStringArray) -> LaunchOptions:
 					o.seed_value = value.to_int()
 			"--quit-on-finish":
 				o.quit_on_finish = true
+			"--settings":
+				if value != "":
+					o.settings_path = value
 			"--save":
 				if value != "":
 					o.save_path = value

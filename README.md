@@ -199,6 +199,7 @@ wtedy mostek z `--port 8766`, a grę z `-- --bridge-port=8766`; gra zapamięta p
 ```
 
 `--minutes=N`, `--test` (2 min), `--autostart`, `--autopilot` (jazda automatyczna),
+`--settings=user://plik.json` (inne ustawienia – testy nie ruszają prawdziwych),
 `--time-scale=K`, `--seed=N`, `--quit-on-finish`, `--save=user://plik.json`,
 `--screenshots=KATALOG --shot-times=4,12`, `--combat-test`, `--no-combat`,
 `--terrain=city`, `--all-upgrades`, `--challenge-test`, `--no-challenges`, `--raid-test`,
@@ -225,6 +226,11 @@ Pojedynczo:
 ```bash
 .tools/godot-4.7.2/Godot_v4.7.2-stable_win64_console.exe --headless --path game --script res://tests/run_tests.gd
 ```
+
+Rozłączenie trenażera bez sprzętu i bez Pythona: atrapa mostka w Godocie
+(`--script res://tests/integration/fake_bridge.gd -- --port=8767 --seconds=12`) kończy pracę
+po zadanym czasie jak zerwany mostek. Gra z `--trainer --bridge-port=8767
+--settings=user://test_settings.json` pauzuje, a po drugim uruchomieniu atrapy sama jedzie dalej.
 
 ## Struktura
 

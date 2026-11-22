@@ -32,6 +32,8 @@ func _ready() -> void:
 	if progress.load_notice() != "":
 		storage_notices.append(progress.load_notice())
 	_recover_checkpoint()
+	if options.settings_path != "":
+		settings_path = options.settings_path
 	settings = _load_settings(settings_path)
 	if options.bridge_port > 0 and int(settings.get("bridge_port", 0)) != options.bridge_port:
 		# --bridge-port jest zapamiętywany od razu, nie dopiero przy następnym zapisie ustawień.
