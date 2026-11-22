@@ -43,7 +43,7 @@ Step "Testy jednostkowe" @("--headless", "--path", $game, "--script", "res://tes
 Step "Test dymny (wyprawa autopilotem)" @("--headless", "--path", $game, "--", "--autostart", "--autopilot", "--minutes=0.5", "--time-scale=10", "--quit-on-finish", "--save=user://smoke.json")
 Step "Test dymny (konwój)" @("--headless", "--path", $game, "--", "--autostart", "--autopilot", "--convoy-test", "--minutes=3", "--time-scale=10", "--quit-on-finish", "--save=user://smoke.json")
 # Plan 20 min z interwałami: starcia mają się odbyć (konwoje przejęte jazdą w widełkach planu).
-Step "Test dymny (plan ze starciami)" @("--headless", "--path", $game, "--", "--autostart", "--autopilot", "--plan=res://plans/szybki_test_20min.json", "--time-scale=20", "--quit-on-finish", "--save=user://smoke.json") "Starcia z planu: [1-9]\d* z [1-9]\d* \(konwoje [^:]*: [1-9]"
+Step "Test dymny (plan ze starciami)" @("--headless", "--path", $game, "--", "--autostart", "--autopilot", "--plan=res://plans/szybki_test_20min.json", "--time-scale=20", "--quit-on-finish", "--save=user://smoke_starcia.json") "Starcia z planu: [1-9]\d* z [1-9]\d* \(konwoje [^:]*: [1-9]"
 
 Write-Host ""
 if ($failed.Count -gt 0) {
