@@ -1055,7 +1055,6 @@ func _commit(completed: bool) -> void:
 	_saved = true
 	_state = State.DONE
 	power.set_erg_target(0.0)
-	App.clear_checkpoint()
 	App.finish_run(_summary(completed and sim.expedition.finished))
 
 
@@ -1064,9 +1063,7 @@ func save_partial_run() -> void:
 	if _saved:
 		return
 	_saved = true
-	App.clear_checkpoint()
-	App.progress.record_run(_summary(sim.expedition.finished))
-	App.progress.save_data()
+	App.save_interrupted_run(_summary(sim.expedition.finished))
 
 
 # --- Zdarzenia -----------------------------------------------------------------

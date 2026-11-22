@@ -77,6 +77,7 @@ func _build() -> void:
 	view_box.add_child(vp)
 	vp.add_child(_make_preview_world())
 	_build_vehicle_card()
+	_build_storage_notice()
 
 	# Prawa strona: zasoby, warsztat, wyprawa.
 	var right := MarginContainer.new()
@@ -208,6 +209,23 @@ func _build() -> void:
 	(func() -> void:
 		if _go_button.is_inside_tree():
 			_go_button.grab_focus()).call_deferred()
+
+
+## Ostrzeżenie o uszkodzonym zapisie albo ustawieniach (lewa góra, nad podglądem pojazdu).
+func _build_storage_notice() -> void:
+	if App.storage_notices.is_empty():
+		return
+	var plate := UiStyle.plate(Color(0.30, 0.04, 0.02, 0.94), Palette.UI_BAD)
+	plate.position = Vector2(30, 24)
+	add_child(plate)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 4)
+	plate.add_child(col)
+	col.add_child(UiStyle.caption("UWAGA: ZAPIS", 22, Palette.UI_BAD))
+	var text := UiStyle.label("\n".join(App.storage_notices), 26, Palette.UI_TEXT)
+	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	text.custom_minimum_size = Vector2(780, 0)
+	col.add_child(text)
 
 
 ## Karta pojazdu i treningu na tle podglądu (lewy dół).

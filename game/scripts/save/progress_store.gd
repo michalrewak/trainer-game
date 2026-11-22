@@ -3,9 +3,10 @@ extends RefCounted
 ## Trwały postęp gracza w pliku JSON (domyślnie user://progress.json, na Windows:
 ## %APPDATA%\Godot\app_userdata\Wasteland Rider\progress.json).
 ##
-## Zapis jest atomowy: najpierw plik .tmp, potem poprzednia wersja -> .bak, a .tmp -> właściwy
-## plik. Odczyt próbuje kolejno: plik główny, .tmp, .bak; uszkodzony plik nigdy nie
-## wywraca gry – w najgorszym razie startujemy od zera.
+## Zapis i odczyt przez SafeJsonFile: zapis atomowy (.tmp -> plik, poprzednia dobra wersja
+## w .bak), przy uszkodzonym pliku odtworzenie z kopii, a gdy i ta zawiedzie – start od zera
+## z odłożeniem zepsutych plików (progress_uszkodzony_<data>.json) i komunikatem w garażu.
+## Brakujące pola starszych zapisów dostają wartości domyślne (_sanitize).
 
 const FORMAT_VERSION := 1
 const MAX_RUNS := 200
@@ -13,6 +14,9 @@ const MAX_RUNS := 200
 var path := "user://progress.json"
 var data: Dictionary = {}
 var loaded_from := ""
+## Wynik ostatniego load_data (SafeJsonFile.Status) i odłożone uszkodzone pliki.
+var load_status: int = SafeJsonFile.Status.MISSING
+var quarantined := PackedStringArray()
 
 
 func _init(p_path: String = "user://progress.json") -> void:
@@ -266,8 +270,23 @@ func runs() -> Array:
 	return data.get("runs", [])
 
 
-## Dopisuje wyprawę (podsumowanie z Expedition.to_summary) i aktualizuje sumy.
-func record_run(summary: Dictionary, timestamp: String = "") -> void:
+## Czy wyprawa o tym identyfikatorze jest już w historii.
+func has_run(run_id: String) -> bool:
+	if run_id == "":
+		return false
+	for r: Variant in runs():
+		if r is Dictionary and str((r as Dictionary).get("run_id", "")) == run_id:
+			return true
+	return false
+
+
+## Dopisuje wyprawę (podsumowanie z Expedition.to_summary) i aktualizuje sumy. Wyprawa z polem
+## "run_id", które już jest w historii, jest pomijana (np. checkpoint po udanym zapisie) –
+## zwraca wtedy false.
+func record_run(summary: Dictionary, timestamp: String = "") -> bool:
+	if has_run(str(summary.get("run_id", ""))):
+		summary["new_records"] = []
+		return false
 	# Rekordy: wynik lepszy od zapisanego dla tego samego źródła mocy. Autopilot się nie liczy.
 	var source := str(summary.get("source", "pad"))
 	var broken: Array = []
@@ -303,57 +322,41 @@ func record_run(summary: Dictionary, timestamp: String = "") -> void:
 	while history.size() > MAX_RUNS:
 		history.pop_front()
 	data["runs"] = history
-
-
-func load_data() -> bool:
-	for candidate in [path, path + ".tmp", path + ".bak"]:
-		var parsed := _read_json(candidate)
-		if not parsed.is_empty():
-			data = _sanitize(parsed)
-			loaded_from = candidate
-			return true
-	data = default_data()
-	loaded_from = ""
-	return false
-
-
-func save_data() -> bool:
-	var text := JSON.stringify(data, "  ")
-	var tmp := path + ".tmp"
-	var bak := path + ".bak"
-	var dir_path := path.get_base_dir()
-	if not DirAccess.dir_exists_absolute(dir_path):
-		DirAccess.make_dir_recursive_absolute(dir_path)
-	var file := FileAccess.open(tmp, FileAccess.WRITE)
-	if file == null:
-		push_error("ProgressStore: nie mogę zapisać %s (%s)" % [tmp, error_string(FileAccess.get_open_error())])
-		return false
-	file.store_string(text)
-	file.close()
-	if FileAccess.file_exists(path):
-		if FileAccess.file_exists(bak):
-			DirAccess.remove_absolute(bak)
-		var err_bak := DirAccess.rename_absolute(path, bak)
-		if err_bak != OK:
-			push_warning("ProgressStore: nie udało się utworzyć kopii .bak (%s)" % error_string(err_bak))
-			DirAccess.remove_absolute(path)
-	var err := DirAccess.rename_absolute(tmp, path)
-	if err != OK:
-		push_error("ProgressStore: zmiana nazwy %s -> %s nie powiodła się (%s)" % [tmp, path, error_string(err)])
-		return false
 	return true
 
 
-static func _read_json(file_path: String) -> Dictionary:
-	if not FileAccess.file_exists(file_path):
-		return {}
-	var text := FileAccess.get_file_as_string(file_path)
-	if text.strip_edges() == "":
-		return {}
-	var parsed: Variant = JSON.parse_string(text)
-	if parsed is Dictionary and (parsed as Dictionary).has("total_scrap"):
-		return parsed
-	return {}
+func load_data() -> bool:
+	var res := SafeJsonFile.read(path, is_valid_save)
+	load_status = int(res["status"])
+	quarantined = res["quarantined"]
+	loaded_from = str(res["from"])
+	var raw: Dictionary = res["data"]
+	data = _sanitize(raw) if not raw.is_empty() else default_data()
+	if load_status == SafeJsonFile.Status.RECOVERED:
+		push_warning("ProgressStore: %s uszkodzony – wczytano kopię %s" % [path, loaded_from])
+	elif load_status == SafeJsonFile.Status.CORRUPT:
+		push_error("ProgressStore: zapis %s i jego kopie są uszkodzone – start od zera, pliki odłożone: %s" % [path, ", ".join(quarantined)])
+	return not raw.is_empty()
+
+
+func save_data() -> bool:
+	return SafeJsonFile.write(path, data)
+
+
+## Komunikat dla gracza po wczytaniu (garaż); "" gdy wszystko w porządku.
+func load_notice() -> String:
+	match load_status:
+		SafeJsonFile.Status.RECOVERED:
+			return "Plik postępu był uszkodzony – odtworzono go z kopii zapasowej. Ostatnia wyprawa mogła nie zostać zapisana."
+		SafeJsonFile.Status.CORRUPT:
+			var where := quarantined[0].get_file() if not quarantined.is_empty() else path.get_file()
+			return "Plik postępu jest uszkodzony i nie ma dobrej kopii – zaczynasz od zera. Stary plik odłożono jako %s (nic nie zostało skasowane)." % where
+	return ""
+
+
+## Czy słownik wygląda na zapis postępu (a nie np. ustawienia albo przypadkowy JSON).
+static func is_valid_save(raw: Dictionary) -> bool:
+	return raw.has("total_scrap") or raw.has("runs")
 
 
 ## JSON zwraca liczby jako float – przywracamy typy i uzupełniamy brakujące pola.

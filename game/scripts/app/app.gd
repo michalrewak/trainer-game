@@ -16,6 +16,12 @@ var last_summary: Dictionary = {}
 var last_total_before := 0
 ## Aktywna wyprawa (RunController) – żeby zapisać postęp przy zamknięciu okna.
 var active_run: Node = null
+## Identyfikator bieżącej wyprawy: checkpoint i zapis końcowy tej samej jazdy liczą się raz.
+var run_id := ""
+## Plik ustawień (testy podstawiają własny).
+var settings_path := SETTINGS_PATH
+## Komunikaty o kłopotach z plikami (uszkodzony zapis, ustawienia) – pokazuje je garaż.
+var storage_notices: Array[String] = []
 
 
 func _ready() -> void:
@@ -23,8 +29,14 @@ func _ready() -> void:
 	options = LaunchOptions.parse(OS.get_cmdline_user_args())
 	progress = ProgressStore.new(options.save_path)
 	progress.load_data()
+	if progress.load_notice() != "":
+		storage_notices.append(progress.load_notice())
 	_recover_checkpoint()
-	settings = _load_settings()
+	settings = _load_settings(settings_path)
+	if options.bridge_port > 0 and int(settings.get("bridge_port", 0)) != options.bridge_port:
+		# --bridge-port jest zapamiętywany od razu, nie dopiero przy następnym zapisie ustawień.
+		settings["bridge_port"] = options.bridge_port
+		_save_settings()
 	selected_minutes = options.minutes if options.minutes_from_cli else float(settings.get("minutes", LaunchOptions.DEFAULT_MINUTES))
 	selected_terrain = str(settings.get("terrain", "canyon"))
 	if not TerrainCatalog.is_unlocked(selected_terrain, progress.loadout(), ftp_w()):
@@ -54,6 +66,8 @@ func start_run(minutes: float) -> void:
 		settings["minutes"] = selected_minutes
 	settings["terrain"] = selected_terrain
 	_save_settings()
+	run_id = new_run_id()
+	storage_notices.clear()
 	get_tree().paused = false
 	get_tree().change_scene_to_file(RUN_SCENE)
 
@@ -69,9 +83,13 @@ func power_source_kind() -> String:
 ## Adres mostka do trenażera. Port można zmienić (--bridge-port=N, zapamiętywany),
 ## gdy 8765 zajmuje inny program.
 func bridge_url() -> String:
-	if options.bridge_port > 0:
-		settings["bridge_port"] = options.bridge_port
-	return "ws://127.0.0.1:%d" % int(settings.get("bridge_port", 8765))
+	var port := options.bridge_port if options.bridge_port > 0 else int(settings.get("bridge_port", 8765))
+	return "ws://127.0.0.1:%d" % port
+
+
+static func new_run_id() -> String:
+	return "%d-%06d" % [int(Time.get_unix_time_from_system()), randi() % 1000000]
+
 
 
 ## Pora wyprawy: "cycle" (zmienna: dzień -> zmierzch -> noc), "day", "night".
@@ -251,11 +269,10 @@ func power_source_tag() -> String:
 func finish_run(summary: Dictionary) -> void:
 	active_run = null
 	last_total_before = progress.total_scrap()
-	progress.record_run(summary)
+	var saved := _store_run(summary)
 	# Rytuał Progu: nowe FTP z testu (autopilot nie zmienia ustawień gracza).
 	if int(summary.get("new_ftp_w", 0)) > 0 and str(summary.get("source", "")) != "auto":
 		set_ftp_w(float(summary["new_ftp_w"]))
-	var saved := progress.save_data()
 	last_summary = summary.duplicate()
 	last_summary["saved"] = saved
 	print("Wyprawa zapisana=%s: %s" % [saved, JSON.stringify(summary)])
@@ -271,8 +288,26 @@ func go_to_start() -> void:
 	get_tree().change_scene_to_file(START_SCENE)
 
 
+## Wyprawa przerwana zamknięciem okna: zapis bez ekranu podsumowania.
+func save_interrupted_run(summary: Dictionary) -> bool:
+	active_run = null
+	return _store_run(summary)
+
+
+## Dopisuje wyprawę i zapisuje plik. Checkpoint znika dopiero po udanym zapisie – gdy zapis
+## się nie uda, następny start odzyska wyprawę z checkpointu (run_id chroni przed dublem).
+func _store_run(summary: Dictionary) -> bool:
+	if not summary.has("run_id") and run_id != "":
+		summary["run_id"] = run_id
+	progress.record_run(summary)
+	var saved := progress.save_data()
+	if saved:
+		clear_checkpoint()
+	return saved
+
+
 func quit_game() -> void:
-	if active_run != null and active_run.has_method("save_partial_run"):
+	if active_run != null and is_instance_valid(active_run) and active_run.has_method("save_partial_run"):
 		active_run.save_partial_run()
 	get_tree().quit()
 
@@ -349,44 +384,59 @@ func _checkpoint_path() -> String:
 	return options.save_path.get_basename() + "_checkpoint.json"
 
 
+## Atomowo (przez .tmp): awaria w trakcie zapisu checkpointu nie zostawia obciętego pliku.
 func write_checkpoint(summary: Dictionary) -> void:
-	var f := FileAccess.open(_checkpoint_path(), FileAccess.WRITE)
-	if f != null:
-		f.store_string(JSON.stringify(summary))
-		f.close()
+	if not summary.has("run_id") and run_id != "":
+		summary["run_id"] = run_id
+	SafeJsonFile.write(_checkpoint_path(), summary, false, "")
 
 
 func clear_checkpoint() -> void:
-	if FileAccess.file_exists(_checkpoint_path()):
-		DirAccess.remove_absolute(_checkpoint_path())
+	SafeJsonFile.remove(_checkpoint_path())
 
 
 ## Wyprawa przerwana awarią: dopisujemy jej złom do magazynu przy następnym starcie.
+## Wyprawa, która zdążyła się zapisać (ten sam run_id w historii), nie liczy się drugi raz.
 func _recover_checkpoint() -> void:
-	if not FileAccess.file_exists(_checkpoint_path()):
-		return
-	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(_checkpoint_path()))
-	if parsed is Dictionary:
-		var s: Dictionary = parsed
-		s["completed"] = false
-		s["recovered"] = true
-		progress.record_run(s)
-		progress.save_data()
-		print("Odzyskano przerwaną wyprawę: +%d złomu" % int(s.get("scrap", 0)))
-	clear_checkpoint()
+	recover_checkpoint_into(progress, _checkpoint_path())
+
+
+## Zwraca true, gdy wyprawa z checkpointu została dopisana i zapisana.
+static func recover_checkpoint_into(store: ProgressStore, checkpoint_path: String) -> bool:
+	var res := SafeJsonFile.read(checkpoint_path)
+	var s: Dictionary = res["data"]
+	if s.is_empty():
+		SafeJsonFile.remove(checkpoint_path)
+		for broken: String in res["quarantined"]:
+			DirAccess.remove_absolute(broken)  # zepsuty checkpoint nie jest wart przechowywania
+		return false
+	s["completed"] = false
+	s["recovered"] = true
+	if not store.record_run(s):
+		SafeJsonFile.remove(checkpoint_path)
+		return false
+	if not store.save_data():
+		return false  # checkpoint zostaje – spróbujemy przy następnym starcie
+	SafeJsonFile.remove(checkpoint_path)
+	print("Odzyskano przerwaną wyprawę: +%d złomu" % int(s.get("scrap", 0)))
+	return true
 
 
 # --- Ustawienia lokalne (nie postęp) ---------------------------------------
 
-func _load_settings() -> Dictionary:
-	if not FileAccess.file_exists(SETTINGS_PATH):
-		return {}
-	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(SETTINGS_PATH))
-	return parsed if parsed is Dictionary else {}
+## Ustawienia z kopią .bak jak postęp: uszkodzony plik nie kasuje np. FTP z testu.
+func _load_settings(file_path: String) -> Dictionary:
+	var res := SafeJsonFile.read(file_path)
+	match int(res["status"]):
+		SafeJsonFile.Status.RECOVERED:
+			storage_notices.append("Plik ustawień był uszkodzony – odtworzono go z kopii zapasowej.")
+		SafeJsonFile.Status.CORRUPT:
+			storage_notices.append("Plik ustawień był uszkodzony – przywrócono domyślne (sprawdź FTP).")
+	return res["data"]
 
 
-func _save_settings() -> void:
-	var f := FileAccess.open(SETTINGS_PATH, FileAccess.WRITE)
-	if f != null:
-		f.store_string(JSON.stringify(settings, "  "))
-		f.close()
+func _save_settings() -> bool:
+	var ok := SafeJsonFile.write(settings_path, settings)
+	if not ok:
+		push_warning("App: nie udało się zapisać ustawień do %s" % settings_path)
+	return ok
