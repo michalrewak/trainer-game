@@ -26,6 +26,7 @@ var storage_notices: Array[String] = []
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	engine_fps_cap = Engine.max_fps
 	options = LaunchOptions.parse(OS.get_cmdline_user_args())
 	progress = ProgressStore.new(options.save_path)
 	progress.load_data()
@@ -53,6 +54,7 @@ func _ready() -> void:
 	get_tree().set_auto_accept_quit(false)
 	_setup_display()
 	apply_render_scale()
+	apply_fps_limit()
 	if options.autostart:
 		start_run.call_deferred(selected_minutes)
 
@@ -114,6 +116,34 @@ func set_render_scale(value: float) -> void:
 func apply_render_scale() -> void:
 	if is_inside_tree():
 		RenderScale.apply(get_tree().root, render_scale())
+
+
+# --- Limit klatek ------------------------------------------------------------------
+
+## Limit z opcji silnika przy starcie (--max-fps, np. z .tools/render.sh); 0 = brak.
+var engine_fps_cap := 0
+
+
+## Limit klatek wybrany przez gracza (domyślnie 60): z flagi --fps albo z garażu.
+func fps_limit() -> int:
+	if options != null and options.fps > 0:
+		return options.fps
+	return FrameLimit.normalize(float(settings.get("fps", FrameLimit.DEFAULT_FPS)))
+
+
+func set_fps_limit(value: int) -> void:
+	settings["fps"] = FrameLimit.normalize(value)
+	if options != null:
+		options.fps = 0  # wybór w garażu wygrywa z flagą
+	_save_settings()
+	apply_fps_limit()
+
+
+## Ustawia Engine.max_fps – tylko przy renderowaniu z oknem (headless bez limitu).
+func apply_fps_limit() -> void:
+	var fps := FrameLimit.effective(fps_limit(), engine_fps_cap, is_headless())
+	if fps > 0:
+		Engine.max_fps = fps
 
 
 

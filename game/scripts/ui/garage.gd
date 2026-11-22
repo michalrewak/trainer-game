@@ -30,6 +30,7 @@ var _autofire_button: Button
 var _source_button: Button
 var _sound_button: Button
 var _render_button: Button
+var _fps_button: Button
 var _mode_button: Button
 var _time_button: Button
 var _plans: Array[String] = []
@@ -90,7 +91,7 @@ func _build() -> void:
 	right.add_theme_constant_override("margin_top", 26)
 	add_child(right)
 	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", 8)
+	col.add_theme_constant_override("separation", 5)
 	right.add_child(col)
 
 	# Nagłówek: nazwa ekranu i ranga wynikająca z FTP.
@@ -137,7 +138,7 @@ func _build() -> void:
 	var detail_plate := UiStyle.plate(Color(0, 0, 0, 0.35))
 	_detail = UiStyle.label("", 24, Palette.UI_TEXT)
 	_detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_detail.custom_minimum_size = Vector2(880, 92)
+	_detail.custom_minimum_size = Vector2(880, 70)
 	_detail.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 	detail_plate.add_child(_detail)
 	col.add_child(detail_plate)
@@ -176,7 +177,6 @@ func _build() -> void:
 	_assist_button.pressed.connect(func() -> void:
 		App.set_steer_assist(not App.steer_assist_enabled())
 		_refresh())
-	col.add_child(_row([_ftp_button, _goal_button, _assist_button]))
 	_autofire_button = _option("Auto-ogień: wieżyczka strzela sama do najbliższego celu – wygodne na ciężkich odcinkach.")
 	_autofire_button.pressed.connect(func() -> void:
 		App.set_auto_fire(not App.auto_fire_enabled())
@@ -194,18 +194,25 @@ func _build() -> void:
 	_render_button.pressed.connect(func() -> void:
 		App.set_render_scale(RenderScale.next_level(App.render_scale()))
 		_refresh())
-	col.add_child(_row([_autofire_button, _source_button, _sound_button, _render_button]))
+	_fps_button = _option("Limit klatek na sekundę: 30/60/90/120. Niższy odciąża kartę graficzną i chłodzi laptopa; 60 wystarcza na telewizor. V-Sync jest zawsze włączony.")
+	_fps_button.pressed.connect(func() -> void:
+		App.set_fps_limit(FrameLimit.next_level(App.fps_limit()))
+		_refresh())
+	col.add_child(_row([_ftp_button, _goal_button, _assist_button]))
+	col.add_child(_row([_autofire_button, _source_button, _sound_button]))
+	# Grafika: skala obrazu 3D i limit klatek (słabsza karta, laptop, telewizor 60 Hz).
+	col.add_child(_row([_render_button, _fps_button]))
 
 	var go_row := HBoxContainer.new()
 	go_row.add_theme_constant_override("separation", 10)
 	_go_button = UiStyle.button("WYRUSZ!", 680)
-	_go_button.custom_minimum_size.y = 84
+	_go_button.custom_minimum_size.y = 74
 	_go_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_go_button.pressed.connect(_on_go)
 	_go_button.focus_entered.connect(func() -> void: _detail.text = "Każda wyprawa kończy się postępem: złom, paliwo, kilodżule i rekordy zapisują się także po przerwaniu jazdy.")
 	go_row.add_child(_go_button)
 	var quit := UiStyle.button("WYJŚCIE", 210)
-	quit.custom_minimum_size.y = 84
+	quit.custom_minimum_size.y = 74
 	quit.add_theme_font_size_override("font_size", 30)
 	quit.pressed.connect(func() -> void: App.quit_game())
 	go_row.add_child(quit)
@@ -364,6 +371,7 @@ func _refresh() -> void:
 	_source_button.text = "Moc: %s" % ("TRENAŻER" if App.power_source_kind() == PowerSourceFactory.KIND_TRAINER else "PAD")
 	_sound_button.text = "Dźwięk: %s" % ("TAK" if bool(App.settings.get("sound", true)) else "nie")
 	_render_button.text = "Obraz: %s" % RenderScale.label(App.render_scale())
+	_fps_button.text = "Klatki: %d" % FrameLimit.normalize(App.fps_limit())
 	_go_button.disabled = not missing.is_empty()
 	_go_button.text = "WYRUSZ!  →  %s" % TerrainCatalog.display_name(tid) if missing.is_empty() else "TEREN ZABLOKOWANY"
 	if missing.is_empty() and not session.is_empty():

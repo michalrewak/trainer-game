@@ -138,6 +138,10 @@ dla tego pada (inaczej pad udaje mysz).
 - **Obraz 3D** (garaż, „Obraz: 100%”): 100/85/75/60/50%. Słabsza karta graficzna renderuje
   świat w mniejszej rozdzielczości (rozciąganie FSR), a napisy i HUD zostają ostre. Jednorazowo:
   opcja startu `--render-scale=0.6` (albo `60`), bez zapamiętywania.
+- **Klatki** (garaż, obok „Obraz”): limit 30/60/90/120 kl./s, domyślnie 60, bez opcji „bez limitu”
+  (gra bez limitu potrafi zawiesić sterownik karty). V-Sync jest zawsze włączony. Jednorazowo:
+  `--fps=30`. Limit działa tylko z oknem – w trybie `--headless` (testy) gra go nie ustawia;
+  z `--max-fps N` silnika (np. `.tools/render.sh`) gra nigdy nie przekroczy N.
 
 ### Zapis postępu
 
@@ -208,6 +212,7 @@ wtedy mostek z `--port 8766`, a grę z `-- --bridge-port=8766`; gra zapamięta p
 `--window=1920x1080` (okno zamiast pełnego ekranu, np. podgląd układu telewizora), `--trainer`,
 `--plan=res://plans/kanion_4x4.json`, `--time=cycle|day|dusk|night|storm`,
 `--render-scale=0.5` (skala obrazu 3D: 0.25–1 albo 25–100; HUD ostry; nie zapamiętywana),
+`--fps=30` (limit klatek 15–240; domyślnie z garażu, 60; nie zapamiętywany),
 `--bridge-port=8766`.
 Szczegóły: `game/scripts/app/launch_options.gd`.
 

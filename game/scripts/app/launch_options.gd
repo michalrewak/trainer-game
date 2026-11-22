@@ -27,6 +27,7 @@ extends RefCounted
 ##   --terrain=ID       wymuś teren (canyon/city) – testy, z pominięciem wymagań
 ##   --all-upgrades     jazda z wszystkimi modułami na maks. (podgląd; zapis bez zmian)
 ##   --render-scale=S   skala obrazu 3D: 0.5 albo 50 (= 50%); HUD zostaje ostry; nie jest zapamiętywana
+##   --fps=N            limit klatek (15–240; domyślnie z garażu, 60); nie jest zapamiętywany
 
 const DEFAULT_MINUTES := 15.0
 const TEST_MINUTES := 2.0
@@ -65,6 +66,8 @@ var bridge_port := 0
 var time_mode := ""
 ## Skala renderu 3D z flagi (0 = z ustawień garażu).
 var render_scale := 0.0
+## Limit klatek z flagi (0 = z ustawień garażu).
+var fps := 0
 
 
 static func parse(args: PackedStringArray) -> LaunchOptions:
@@ -142,6 +145,9 @@ static func parse(args: PackedStringArray) -> LaunchOptions:
 			"--time":
 				if value in ["cycle", "day", "dusk", "night", "storm"]:
 					o.time_mode = value
+			"--fps":
+				if value.is_valid_float() and value.to_float() > 0.0:
+					o.fps = FrameLimit.normalize(value.to_float())
 			"--render-scale":
 				if value.is_valid_float() and value.to_float() > 0.0:
 					o.render_scale = RenderScale.normalize(value.to_float())
