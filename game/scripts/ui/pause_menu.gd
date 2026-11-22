@@ -31,6 +31,13 @@ func close() -> void:
 	visible = false
 
 
+## Aktualizuje powód pauzy bez ruszania fokusu (np. stan łączenia z trenażerem).
+func set_reason(reason: String) -> void:
+	if _reason.text != reason:
+		_reason.text = reason
+		_reason.visible = reason != ""
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if not visible:
 		return

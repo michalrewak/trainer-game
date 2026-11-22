@@ -36,6 +36,7 @@ var _last_minute_shown := false
 var _shots_done: Dictionary = {}
 var _tilt := 0.0
 var _checkpoint_t := 0.0
+var _pause_watch := PowerPauseWatch.new()
 
 
 func _ready() -> void:
@@ -100,6 +101,14 @@ func _ready() -> void:
 	sim.combat.raider_spawned.connect(_on_raider_spawned)
 	pause_menu.resume_requested.connect(_resume)
 	pause_menu.end_requested.connect(_end_early)
+	# W pauzie źródło mocy jest dalej odpytywane (timer działa przy zatrzymanym drzewie).
+	var watch_timer := Timer.new()
+	watch_timer.wait_time = PowerPauseWatch.INTERVAL_S
+	watch_timer.process_mode = Node.PROCESS_MODE_WHEN_PAUSED
+	watch_timer.ignore_time_scale = true
+	watch_timer.timeout.connect(_on_pause_watch)
+	add_child(watch_timer)
+	watch_timer.start()
 	Input.joy_connection_changed.connect(_on_joy_connection_changed)
 	_had_pad = not Input.get_connected_joypads().is_empty()
 	App.active_run = self
@@ -177,8 +186,9 @@ func _ride(delta: float) -> void:
 			_update_views(delta, 0.0)
 			return
 		PowerSource.Status.LOST:
-			# Utrata źródła: pauza (nigdy przerwanie wyprawy).
+			# Utrata źródła: pauza (nigdy przerwanie wyprawy); wznowi się sama, gdy źródło wróci.
 			_pause(power.get_status_text())
+			_pause_watch.paused_by_power = true
 			return
 	var dir := 0
 	var steer := 0.0
@@ -1021,10 +1031,21 @@ func _pause(reason: String) -> void:
 
 
 func _resume() -> void:
+	_pause_watch.paused_by_power = false
 	pause_menu.close()
 	hud.visible = true
 	get_tree().paused = false
 	_state = State.RIDING
+
+
+func _on_pause_watch() -> void:
+	if _state != State.PAUSED:
+		return
+	match _pause_watch.tick(power):
+		PowerPauseWatch.Action.RESUME:
+			_resume()
+		PowerPauseWatch.Action.UPDATE_REASON:
+			pause_menu.set_reason(power.get_status_text())
 
 
 func _end_early() -> void:
