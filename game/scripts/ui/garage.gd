@@ -341,7 +341,7 @@ func _refresh() -> void:
 				state = UpgradeTile.State.POOR
 				var kj := UpgradeCatalog.required_kj(id, lvl)
 				if kj > p.total_energy_kj():
-					text = "%d zł, %d pal., %d kJ pracy" % [int(cost["scrap"]), int(cost["fuel"]), kj]
+					text = "%d zł · %d pal. · %d kJ" % [int(cost["scrap"]), int(cost["fuel"]), kj]
 		(_tiles[id] as UpgradeTile).set_data(UpgradeCatalog.display_name(id), lvl, maxl, cap, text, state)
 	var tid := TerrainCatalog.ORDER[_terrain_index]
 	var missing := TerrainCatalog.missing_requirements(tid, p.loadout(), App.ftp_w())
