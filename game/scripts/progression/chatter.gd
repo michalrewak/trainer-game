@@ -247,6 +247,75 @@ const LINES := {
 		[MECH, "Jesteś w domu. Rozładunek i do warsztatu."],
 		[MECH, "Dobra robota. Zjeżdżaj do garażu, coś ci przykręcę."],
 	],
+	# --- Starcia w treningu: konwój i osada jadą rozkładem twojego planu ---
+	"plan_upcoming_convoy": [
+		[MECH, "Za chwilę interwał. Na horyzoncie kurzy konwój Smalca."],
+		[MECH, "Konwój przed nami. Ruszy razem z interwałem, bądź gotów."],
+		[SLAVE, "Słyszysz bęben? Baron zaraz każe nam gnać."],
+	],
+	"plan_upcoming_raid": [
+		[MECH, "Za chwilę interwał. Osada gangu leży prosto na trasie."],
+		[RAIDER, "Ktoś jedzie na naszą bramę? Wieże, przygotować się!"],
+	],
+	"plan_convoy_start": [
+		[MECH, "Konwój jedzie rytmem twojego planu. Trzymaj widełki, a nadążysz."],
+		[MECH, "Nic nie klikaj, jeśli nie chcesz. Kręć w widełkach, działko piłuje sworzeń."],
+		[BARON, "Myślisz, że utrzymasz moje tempo? Moi chudzi kręcą tak od świtu!"],
+	],
+	"plan_column_start": [
+		[MECH, "Wpinasz się w kolumnę Smalca. Równo w widełkach, trzymaj się sprzęgu."],
+		[SLAVE, "Jedziesz obok nas? To nie odstawaj. Równo, jak my."],
+	],
+	"plan_pace_fast": [
+		[BARON, "Rozkład się zmienia! GAZU, chudzielce!"],
+		[SLAVE, "Przyspieszamy! Trzymaj się nas, nie odpuszczaj!"],
+		[BARON, "Teraz gnamy! Kto odpadnie, ten zostaje w piachu!"],
+	],
+	"plan_pace_slow": [
+		[BARON, "Zwolnić! Niech przeleci bokiem jak głupi!"],
+		[SLAVE, "Oddech... zwalniamy. Ty też odpuść, zostań przy nas."],
+		[MECH, "Konwój zwalnia razem z planem. Zejdź do widełek."],
+	],
+	"plan_behind": [
+		[MECH, "Za słabo, konwój odjeżdża! Wróć w widełki."],
+		[SLAVE, "Zostajesz z tyłu! Dociśnij do celu!"],
+	],
+	"plan_ahead": [
+		[MECH, "Za mocno! Przelatujesz sprzęg i grzejesz generator."],
+		[PRIEST, "Pycha mocy to też grzech, synu. Wróć do celu."],
+	],
+	"plan_window": [
+		[MECH, "Jesteś przy sprzęgu. Trzymaj widełki, działko robi swoje."],
+		[SLAVE, "Sworzeń puszcza! Jeszcze trochę!"],
+	],
+	"plan_tractor_hint": [
+		[MECH, "Chcesz więcej? Wyceluj prawą gałką w ciągnik Barona."],
+	],
+	"plan_captured": [
+		[SLAVE, "Sworzeń pękł! Jesteśmy wolni, siadamy na twoje ławki!"],
+		[MECH, "Galera nasza. A interwał zrobiony co do sekundy."],
+		[BARON, "Moja galera! Kto kręcił za moimi plecami?!"],
+	],
+	"plan_partial": [
+		[MECH, "Sworzeń nie puścił. Zgarnij, co wypadło z wozu."],
+		[BARON, "Ha! Galera zostaje moja. Weź sobie resztki."],
+	],
+	"plan_lost": [
+		[BARON, "Mój rozkład za ciężki? Moi niewolnicy trzymają go codziennie!"],
+		[MECH, "Uciekli. Następny interwał to następna szansa."],
+	],
+	"plan_raid_start": [
+		[MECH, "Interwał to szturm. Trzymaj widełki, kondensatory zatrzymają pociski."],
+		[RAIDER, "Do bram! Ktoś chce przejechać przez naszą osadę!"],
+	],
+	"plan_raid_done": [
+		[MECH, "Interwał zaliczony, skarbiec osady pusty."],
+		[RAIDER, "Nasz złom! Dorwę cię na następnym odcinku!"],
+	],
+	"plan_loot": [
+		[MECH, "Regeneracja. Lekko kręć i zbieraj, co wypadło z konwoju."],
+		[SLAVE, "Łup leży na drodze! Zjedź po niego, szefie."],
+	],
 }
 
 var _counts: Dictionary = {}

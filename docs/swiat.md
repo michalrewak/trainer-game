@@ -110,6 +110,7 @@ to przeczytać z 3 metrów. Kwestie: `game/scripts/progression/chatter.gd`.
 | Dopalacz (chwilowy zastrzyk mocy) | wtrysk świeżo otwartego kanistra czystego paliwa |
 | Załoga jako stały mnożnik mocy | uwolnieni pedalarze kręcą razem z tobą |
 | Konwój na zmianę ucieka i hamuje | Baron pogania skutych pedalarzy albo każe im stanąć, żebyś się wyłożył |
+| W treningu konwój jedzie rytmem planu | Baron trzyma się rozkładu jazdy, a twój plan to ten sam rozkład |
 | Trening liczy tylko moc z nóg | paliwo i załoga pomagają pojazdowi, nie twojej formie |
 
 ## Kierunek graficzny: dzień, burza i noc
@@ -185,7 +186,7 @@ Gracz wybiera, którędy jedzie i co atakuje, a z daleka widzi, czego się spodz
 
 Stan wdrożenia (2026-11-21): zwiad z kartą, zjazd skrajnym pasem, trzy stopnie osad,
 ostrzał z wież, brama, plądrowanie i dowiezienie łupu na doczepionej przyczepie – w jeździe
-swobodnej. Do zrobienia: lornetka, napady w trybie treningowym.
+swobodnej, a w treningu jako otoczka interwałów (filar 6). Do zrobienia: lornetka.
 
 ### 3. Konwoje: walka o tempo i o ludzi
 
@@ -211,8 +212,8 @@ Konwój to najważniejsza walka w grze i jedyna, w której wygrywa się głową 
 - Poziom konwoju rośnie z podwoziem gracza (Cysterna Tłustych, Galera Smalca, Skarbiec
   Barona), a drugi konwój wyprawy jest o stopień cięższy.
 
-Stan wdrożenia (2026-11-21): wszystko powyżej działa w jeździe swobodnej. Do zrobienia:
-konwoje jako interwały w trybie treningowym, bossowie kampanii, załoga widoczna na pojeździe.
+Stan wdrożenia (2026-11-22): wszystko powyżej działa w jeździe swobodnej, a w treningu
+konwój jest otoczką interwału (filar 6). Do zrobienia: załoga widoczna na pojeździe.
 
 ### 4. Co trzyma przy grze
 
@@ -254,8 +255,8 @@ Kampania to czterotygodniowy blok treningowy opowiedziany jako pościg za Barone
   nowe FTP i rangę, a od FTP zależą cele wszystkich kolejnych sesji – ta sama kampania
   przejechana drugi raz jest odpowiednio cięższa.
 
-Stan wdrożenia (2026-11-21): wszystko powyżej działa. Do zrobienia: napady i konwoje
-jako interwały, osobna scena twierdzy na finał.
+Stan wdrożenia (2026-11-22): wszystko powyżej działa, a zwykłe sesje kampanii mają starcia
+z filaru 6 (sesje z bossem i Rytuał Progu – nie). Do zrobienia: osobna scena twierdzy na finał.
 
 ### 5a. Ekonomia: płaci względny wysiłek
 
@@ -296,6 +297,36 @@ Nadrzędna zasada z CLAUDE.md zostaje. W trybie treningowym o wysiłku decyduje 
 wybiera tylko, co robi w tym czasie: napad wypada na interwał, objazd na regenerację.
 W jeździe swobodnej napad to interwał, który gracz sam sobie wybiera. Cel mocy ma widełki:
 za mało i za dużo to błąd.
+
+#### Starcia w treningu: rozkład jazdy Barona
+
+Konwoje i napady wchodzą do treningu jako otoczka odcinków planu, nigdy jako dodatkowy
+wysiłek. W świecie gry tłumaczy to rozkład: Baron gna skutych pedalarzy według tego samego
+rytmu co twój plan, a osady gangów leżą na trasie kursu. Zasady (`PlanEncounters`):
+
+| Odcinek planu | Starcie |
+|---|---|
+| ciężki interwał albo seria krótkich (30/15, nad-i-pod progiem) | pościg za konwojem: kolumna jedzie pasem obok, przyspiesza i hamuje razem z celem planu |
+| co drugi równy ciężki interwał (od 2 min) | napad na osadę na trasie: podjazd pod ostrzałem, brama, plądrowanie |
+| długi równy odcinek w tempie (od 75% FTP, od 5 min) | jazda w kolumnie (ten sam konwój, poza burzą) |
+| regeneracja po starciu | odjazd konwoju i zbieranie rozsypanego łupu albo dowiezienie przyczepy z osady |
+| krótkie przebudzenia, wytrzymałość, rozgrzewka, schłodzenie | bez starć (zwykła jazda albo burza) |
+
+- Starcie zaczyna się i kończy razem z odcinkiem. Serie dłuższe niż 6 min dzielą się na
+  rundy cięte na granicach kroków (najchętniej tuż przed natarciem).
+- Jedyną miarą jest czas w widełkach planu (±5%): w widełkach jedziesz przy przednim
+  sprzęgu, za słabo – konwój odjeżdża, za mocno – przelatujesz sprzęg i grzejesz generator.
+  Starcie nie ma własnego celu mocy ani tempa liczonego od FTP.
+- Działko samo piłuje sworzeń. 70% odcinka przy sprzęgu przejmuje galerę (na koniec
+  odcinka), 35% daje resztki. Napad: połowa skarbca pewna, druga połowa za czas w widełkach;
+  wieże strzelają nie częściej, niż kondensatory zdążą się naładować trzymaniem mocy.
+- Na ciężkich odcinkach przez całe starcie działa pole bezpieczne (bez wraków, gangu, min
+  i eskorty). Bez dotykania pada starcie się udaje; celowanie prawą gałką w ciągnik
+  (łup ×1,5), uniki pocisków i zbieranie łupu dają tylko więcej złomu.
+- Plan, ERG, zgodność i metryki nie wiedzą o starciach. Dopalacz i załoga zmieniają moc
+  na kołach, nie moc liczoną do treningu.
+- Postacie mają osobne kwestie na starcia w treningu (zapowiedź, zmiana tempa, „za słabo”,
+  „za mocno”, przejęta galera, łup w regeneracji).
 
 Gra pokazuje wartości treningowe wprost: procent FTP i strefę mocy w HUD, NP, IF, TSS, kJ
 i czas w strefach w podsumowaniu, rangę z FTP i trening z ostatnich 7 dni w garażu. Liczą

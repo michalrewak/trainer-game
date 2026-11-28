@@ -26,6 +26,19 @@ func decide(sim: RunSimulation, delta: float) -> int:
 	# Konwój: z bliska trzymamy się lewego pasa (środkowy zajmuje kolumna), a przed miną
 	# zrzuconą na nasz pas uciekamy na środek, póki jest na to miejsce.
 	var convoy := sim.convoys
+	if convoy.planned and convoy.galley != null:
+		# Trening: kolumna jedzie obok. Nie wjeżdżamy na jej pas, poza tym zwykła jazda.
+		var cl := convoy.lane_index()
+		if here == cl:
+			_cooldown = cooldown_s
+			return -1 if cl > 0 else 1
+		if _wreck_ahead(sim, here, d, horizon):
+			for dir: int in [-1, 1]:
+				var lane := here + dir
+				if lane >= 0 and lane < lanes.lane_count and lane != cl and not _wreck_ahead(sim, lane, d, horizon):
+					_cooldown = cooldown_s
+					return dir
+		return 0
 	if convoy.is_active() and convoy.galley != null and convoy.gap_m() < 34.0:
 		var gap := convoy.gap_m()
 		var mine_here := _mine_on(sim, here, d)

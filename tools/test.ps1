@@ -27,11 +27,14 @@ $godot = Find-Godot
 Write-Host "Godot: $godot"
 $failed = @()
 
-function Step($title, [string[]]$godotArgs) {
+function Step($title, [string[]]$godotArgs, [string]$expect = "") {
     Write-Host ""
     Write-Host "=== $title ===" -ForegroundColor Cyan
-    & $godot @godotArgs 2>&1 | ForEach-Object { "$_" } | Where-Object { $_ -notmatch "Unreferenced static string|string_name.cpp|NavMeshGeometryParser|PagedAllocator|Thread object is being destroyed|wait_to_finish|thread.cpp" } | Write-Host
-    if ($LASTEXITCODE -ne 0) { $script:failed += $title; Write-Host "BŁĄD ($LASTEXITCODE)" -ForegroundColor Red }
+    $lines = & $godot @godotArgs 2>&1 | ForEach-Object { "$_" } | Where-Object { $_ -notmatch "Unreferenced static string|string_name.cpp|NavMeshGeometryParser|PagedAllocator|Thread object is being destroyed|wait_to_finish|thread.cpp" }
+    $code = $LASTEXITCODE
+    $lines | Write-Host
+    if ($code -ne 0) { $script:failed += $title; Write-Host "BŁĄD ($code)" -ForegroundColor Red }
+    elseif ($expect -and -not ($lines | Where-Object { $_ -match $expect })) { $script:failed += $title; Write-Host "BŁĄD: w wyjściu brak '$expect'" -ForegroundColor Red }
     else { Write-Host "OK" -ForegroundColor Green }
 }
 
@@ -40,6 +43,8 @@ Step "Kompilacja skryptów i scen" @("--headless", "--path", $game, "--script", 
 Step "Testy jednostkowe" @("--headless", "--path", $game, "--script", "res://tests/run_tests.gd")
 Step "Test dymny (wyprawa autopilotem)" @("--headless", "--path", $game, "--", "--autostart", "--autopilot", "--minutes=0.5", "--time-scale=10", "--quit-on-finish", "--save=user://smoke.json", "--settings=user://smoke_settings.json")
 Step "Test dymny (konwój)" @("--headless", "--path", $game, "--", "--autostart", "--autopilot", "--convoy-test", "--minutes=3", "--time-scale=10", "--quit-on-finish", "--save=user://smoke.json", "--settings=user://smoke_settings.json")
+# Plan 20 min z interwałami: starcia mają się odbyć (konwoje przejęte jazdą w widełkach planu).
+Step "Test dymny (plan ze starciami)" @("--headless", "--path", $game, "--", "--autostart", "--autopilot", "--plan=res://plans/szybki_test_20min.json", "--time-scale=20", "--quit-on-finish", "--save=user://smoke_starcia.json", "--settings=user://smoke_settings.json") "Starcia z planu: [1-9]\d* z [1-9]\d* \(konwoje [^:]*: [1-9]"
 
 Write-Host ""
 if ($failed.Count -gt 0) {

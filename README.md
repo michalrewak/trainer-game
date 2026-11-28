@@ -117,6 +117,19 @@ dla tego pada (inaczej pad udaje mysz).
   i przytrzymać się wagonu – wtedy pedalarze przeskakują do załogi. Za mało mocy i konwój
   ucieka; po 3,5 min walki dojeżdża do twierdzy. Panel w lewym górnym rogu pokazuje schemat
   kolumny, twoją pozycję i polecenie „przyspiesz / zwolnij”.
+- **Starcia w treningu** (plan z pliku i sesje kampanii poza bossami i Rytuałem Progu):
+  konwoje i napady są otoczką odcinków planu i nie dokładają wysiłku. Ciężki interwał albo
+  seria krótkich interwałów (30/15, nad-i-pod progiem) to **pościg za konwojem**: kolumna
+  jedzie pasem obok i rytmem planu – gdy cel rośnie, Baron pogania, gdy spada, hamuje.
+  Moc w widełkach planu trzyma cię przy przednim sprzęgu, za słabo – konwój odjeżdża, za
+  mocno – mijasz sprzęg. Działko samo piłuje sworzeń; 70% odcinka przy sprzęgu przejmuje
+  galerę na koniec odcinka (35% – resztki). Co drugi równy interwał to **napad na osadę**
+  na trasie: podjazd pod ostrzałem (pociski zatrzymują kondensatory ładowane trzymaniem
+  mocy), brama, plądrowanie, a łup jedzie przyczepą przez regenerację. Długi równy odcinek
+  w tempie (od 75% FTP, od 5 min) to **jazda w kolumnie**. Odcinki dłuższe niż 6 min dzielą
+  się na rundy. Bez kierowania i strzelania starcie się udaje; celowanie prawą gałką
+  w ciągnik (łup ×1,5), uniki i zbieranie łupu w regeneracji dają więcej złomu. ERG,
+  zgodność z planem i metryki liczą się wyłącznie z planu i mocy z nóg.
 - **Gadające głowy**: zdarzenia komentują postacie ze świata gry – Baron Smalec (Tłusty),
   Chudy (pedalarz z galery), Zębatka (mechaniczka z osady, podpowiada taktykę), Brat Obrót
   (Kościół Świętej Kadencji, komentuje kadencję) i Iskra (gang). W spokojnych chwilach
@@ -173,7 +186,7 @@ się zapisać.
 | 1. Gra na padzie (kanion, buggy, moc, HUD, zapis) | gotowe |
 | 2. Walka (gang, wieżyczka, kondensatory ładowane mocą) | gotowe |
 | 3. Garaż, 5 ulepszeń, paliwo, drugi teren | gotowe |
-| 4. Tryb treningowy | gotowe (wersja podstawowa): plan prowadzi jazdę, ERG, widełki ±5%, burze = pola bezpieczne |
+| 4. Tryb treningowy | gotowe: plan prowadzi jazdę, ERG, widełki ±5%, burze = pola bezpieczne, konwoje i napady jako otoczka interwałów |
 | 5. Mostek Python do Suito | gra: wybór PAD/TRENAŻER w garażu, czekanie na mostek; mostek – patrz `bridge/` |
 | 6. Tryb wolny z wyzwaniami | gotowe |
 | 7. Import planów z Garmina (FIT) | parsery JSON/ZWO/FIT gotowe; pliki planów wrzucaj do `%APPDATA%\Godot\app_userdata\Wasteland Rider\plans` |
@@ -181,8 +194,7 @@ się zapisać.
 Cel mocy zawsze ma **widełki**: za mało i za dużo to błąd. W treningu obowiązuje ±5%, w
 wyzwaniach ±8%. Powyżej górnej granicy generator się przegrzewa (wolniej ładują się kondensatory, wolniejszy ogień).
 
-Następne kroki: napady i konwoje w trybie treningowym (dziś są tylko w jeździe swobodnej),
-więcej kampanii, balans ekonomii po prawdziwych jazdach.
+Następne kroki: więcej kampanii, balans ekonomii i starć po prawdziwych jazdach.
 
 ## Trenażer Elite Suito (etap 5)
 
@@ -213,7 +225,8 @@ wtedy mostek z `--port 8766`, a grę z `-- --bridge-port=8766`; gra zapamięta p
 `--time-scale=K`, `--seed=N`, `--quit-on-finish`, `--save=user://plik.json`,
 `--screenshots=KATALOG --shot-times=4,12`, `--combat-test`, `--no-combat`,
 `--terrain=city`, `--all-upgrades`, `--challenge-test`, `--no-challenges`, `--raid-test`,
-`--no-raids`, `--convoy-test` (konwój po 5 s, bez zwiadów i wyzwań), `--no-convoys`, `--mute`,
+`--no-raids`, `--convoy-test` (konwój po 5 s, bez zwiadów i wyzwań), `--no-convoys` (obie flagi
+działają też na starcia w treningu), `--mute`,
 `--campaign=prog:5` (sesja kampanii: baza/prog/kuznia i numer od 0; 11 = test FTP), `--campaign-short` (krótkie warianty),
 `--window=1920x1080` (okno zamiast pełnego ekranu, np. podgląd układu telewizora), `--trainer`,
 `--plan=res://plans/kanion_4x4.json`, `--time=cycle|day|dusk|night|storm`,
@@ -230,7 +243,8 @@ powershell -ExecutionPolicy Bypass -File tools/test.ps1
 
 Skrypt importuje projekt, kompiluje wszystkie skrypty i sceny, uruchamia testy jednostkowe
 (model mocy, pojazd, pasy, trasa, walka, napady, konwoje, układ napędowy, progresja, zapis)
-i dwa testy dymne: pełną wyprawę autopilotem oraz wyprawę z konwojem, przyspieszone,
+i trzy testy dymne: pełną wyprawę autopilotem, wyprawę z konwojem oraz plan 20 min ze
+starciami (krok sprawdza w logu, że konwoje z planu zostały przejęte), przyspieszone,
 z zapisem wyniku. Podgląd gadających głów: `--script res://tests/show_busts.gd -- plik.png`.
 Pojedynczo:
 
@@ -291,3 +305,7 @@ ERG/nachylenie). Źródło trenażera z etapu 5 wpina się w `PowerSourceFactory
 9. **Start**: pauza. „Jedź dalej” albo „Zakończ wyprawę” (złom zostaje zapisany).
 10. Test 2 min do końca: podsumowanie, a złom trafia do magazynu w garażu.
 11. Wyłącz pad w trakcie jazdy: gra pauzuje z komunikatem i wraca po Start.
+12. Plan `Szybki test 20 min`: po rozgrzewce konwój jedzie pasem obok. Trzymaj moc w widełkach
+    bez dotykania pada – panel pokazuje „PRZY SPRZĘGU” i rosnący procent sworznia. Zejdź
+    poniżej widełek: konwój odjeżdża; powyżej: mijasz sprzęg. Prawa gałka w stronę ciągnika
+    + LT: ciągnik obrywa (łup ×1,5).
