@@ -35,7 +35,22 @@ func _process(delta: float) -> bool:
 		var args := OS.get_cmdline_user_args()
 		var path := args[0] if args.size() > 0 else "user://busts.png"
 		await RenderingServer.frame_post_draw
-		root.get_texture().get_image().save_png(path)
+		var img := root.get_texture().get_image()
+		img.save_png(path)
 		print("Zapisano: ", path)
+		# Arkusz powiększonych portretów (ocena szczegółów): obok siebie, ×3.
+		var zoom := 3
+		var px := int(TalkingHead.PORTRAIT_PX)
+		var sheet := Image.create(px * zoom * _heads.size(), px * zoom, false, img.get_format())
+		for i in _heads.size():
+			var frame := _heads[i].get_child(0).get_child(0) as Control
+			# Współrzędne kontrolek → piksele okna (okno bywa skalowane).
+			var r := Rect2i(root.get_final_transform() * frame.get_global_rect())
+			var part := img.get_region(r)
+			part.resize(px * zoom, px * zoom, Image.INTERPOLATE_LANCZOS)
+			sheet.blit_rect(part, Rect2i(0, 0, px * zoom, px * zoom), Vector2i(i * px * zoom, 0))
+		var zpath := path.get_basename() + "_zoom.png"
+		sheet.save_png(zpath)
+		print("Zapisano: ", zpath)
 		quit()
 	return false

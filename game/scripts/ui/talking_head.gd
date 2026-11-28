@@ -8,14 +8,19 @@ const PORTRAIT_PX := 176.0
 const TEXT_WIDTH := 470.0
 const MAX_QUEUE := 2
 const CHARS_PER_S := 40.0
-const JAW_DROP := 0.11
+## Opadnięcie szczęki przy mówieniu [m] – uzupełnia obrót (BustFactory.JAW_OPEN).
+const JAW_DROP := 0.03
 
 var _viewport: SubViewport
 var _holder: Node3D
 var _bust: Node3D
+var _head: Node3D
 var _jaw: Node3D
 var _jaw_y := 0.0
 var _spin: Node3D
+var _blink: Node3D
+var _blink_open := 0.2
+var _next_blink := 3.1
 var _name: Label
 var _role: Label
 var _text: Label
@@ -63,12 +68,7 @@ func tick(delta: float) -> void:
 	var total := str(_current["text"]).length()
 	_text.visible_characters = mini(total, int(_shown))
 	var talking := _shown < total + 6.0
-	if _jaw != null:
-		_jaw.position.y = _jaw_y - (absf(sin(_time * 15.0)) * JAW_DROP if talking else 0.0)
-	_holder.rotation.y = sin(_time * 1.3) * 0.14
-	_holder.rotation.x = sin(_time * 2.3) * 0.04 + (sin(_time * 7.5) * 0.03 if talking else 0.0)
-	if _spin != null:
-		_spin.rotation.z += delta * 1.2
+	pose(_time, talking, delta)
 	_left_s -= delta
 	if _left_s <= 0.0:
 		_current = {}
@@ -76,6 +76,30 @@ func tick(delta: float) -> void:
 			visible = false
 		else:
 			_show(_queue.pop_front())
+
+
+## Ruch popiersia: szczęka w rytm sylab, głowa kiwa się i przechyla przy mówieniu,
+## całe popiersie lekko się kołysze, oczy mrugają co kilka sekund.
+func pose(t: float, talking: bool, delta: float) -> void:
+	# Sylaby: dwie nałożone fale dają nieregularne otwieranie zamiast równego „kłapania”.
+	var syl := clampf(absf(sin(t * 13.0)) * 0.75 + absf(sin(t * 7.1 + 1.3)) * 0.35, 0.0, 1.0) if talking else 0.0
+	if _jaw != null:
+		_jaw.rotation.x = syl * BustFactory.JAW_OPEN
+		_jaw.position.y = _jaw_y - syl * JAW_DROP
+	if _head != null:
+		_head.rotation.x = (sin(t * 4.1) * 0.05 + sin(t * 9.3) * 0.02) if talking else sin(t * 1.1) * 0.015
+		_head.rotation.z = sin(t * 1.7) * (0.06 if talking else 0.025)
+		_head.rotation.y = sin(t * 0.9 + 0.5) * 0.08
+	_holder.rotation.y = sin(t * 0.7) * 0.06
+	_holder.rotation.x = sin(t * 1.9) * 0.015
+	if _spin != null:
+		_spin.rotation.z += delta * 1.2
+	if _blink != null:
+		_next_blink -= delta
+		var closed := _next_blink < 0.0
+		if _next_blink < -0.13:
+			_next_blink = 2.2 + fmod(t * 1.37, 2.4)
+		_blink.scale.y = 1.0 if closed else maxf(_blink_open, 0.01)
 
 
 func _show(entry: Dictionary) -> void:
@@ -95,9 +119,12 @@ func _show(entry: Dictionary) -> void:
 			_bust.queue_free()
 		_bust = BustFactory.build(_who)
 		_holder.add_child(_bust)
-		_jaw = _bust.get_node_or_null("Jaw") as Node3D
+		_head = _bust.find_child("Head", true, false) as Node3D
+		_jaw = _bust.find_child("Jaw", true, false) as Node3D
 		_jaw_y = _jaw.position.y if _jaw != null else 0.0
-		_spin = _bust.get_node_or_null("Spin") as Node3D
+		_spin = _bust.find_child("Spin", true, false) as Node3D
+		_blink = _bust.find_child("Blink", true, false) as Node3D
+		_blink_open = float(_blink.get_meta("open", 0.2)) if _blink != null else 0.2
 	visible = true
 
 
@@ -133,7 +160,7 @@ func _build() -> void:
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	# Zimny cień, ciepłe światło kluczowe – jak przy ognisku w nocy.
 	env.ambient_light_color = Color(0.3, 0.4, 0.52)
-	env.ambient_light_energy = 0.5
+	env.ambient_light_energy = 0.32
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	var cam := Camera3D.new()
 	cam.environment = env
@@ -142,15 +169,15 @@ func _build() -> void:
 	_viewport.add_child(cam)
 	var key := DirectionalLight3D.new()
 	key.light_color = Color(1.0, 0.86, 0.68)
-	key.light_energy = 2.0
-	key.rotation = Vector3(-0.6, 0.85, 0)
+	key.light_energy = 2.6
+	key.rotation = Vector3(-0.45, 1.15, 0)
 	key.shadow_enabled = true
 	_viewport.add_child(key)
 	var rim := OmniLight3D.new()
 	rim.light_color = Color(0.3, 0.75, 0.85)
-	rim.light_energy = 3.0
+	rim.light_energy = 4.0
 	rim.omni_range = 6.0
-	rim.position = Vector3(-1.8, 0.8, -1.2)
+	rim.position = Vector3(-1.9, 0.9, -1.0)
 	_viewport.add_child(rim)
 	_holder = Node3D.new()
 	_viewport.add_child(_holder)

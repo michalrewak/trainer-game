@@ -27,8 +27,8 @@ func test_lines_rotate_instead_of_repeating() -> void:
 func test_story_cast_is_complete() -> void:
 	for who: String in [Chatter.BARON, Chatter.SLAVE, Chatter.MECH, Chatter.PRIEST, Chatter.RAIDER]:
 		var bust := BustFactory.build(who)
-		assert_true(bust.get_child_count() > 8, "%s ma popiersie" % who)
-		assert_true(bust.get_node_or_null("Jaw") != null, "%s rusza szczęką" % who)
+		assert_true(bust.find_children("*", "MeshInstance3D", true, false).size() >= 3, "%s ma popiersie" % who)
+		assert_true(bust.find_child("Jaw", true, false) != null, "%s rusza szczęką" % who)
 		bust.free()
 	var spoken := {}
 	for event: String in Chatter.LINES:

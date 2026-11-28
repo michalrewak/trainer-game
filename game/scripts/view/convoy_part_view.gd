@@ -23,8 +23,8 @@ var _exhausts: Array[CPUParticles3D] = []
 var _ring: Node3D
 var _arrow: Node3D
 var _pin_mat: ShaderMaterial
-var _legs: Array[Node3D] = []
-var _torsos: Array[Node3D] = []
+var _slaves: Array[Pedaller] = []
+var _cranks: Array[Node3D] = []
 var _arm: Node3D
 var _time := 0.0
 var _phase := 0.0
@@ -81,11 +81,13 @@ func sync(r: RaiderModel, player_d: float, delta: float) -> void:
 		e.speed_scale = 0.6 if r.braking else 1.6
 	# Pedalarze w klatce: gnają, gdy konwój ucieka; ledwo kręcą, gdy hamuje.
 	_phase += delta * (4.0 if r.braking else 11.0) * (0.3 if r.detached else 1.0)
-	for i in _legs.size():
-		_legs[i].rotation.x = sin(_phase + i * 1.3) * 0.7
-		_torsos[i].position.y = 0.42 + 0.04 * sin(_phase * 2.0 + i * 1.3)
+	for i in _slaves.size():
+		var a := -(_phase + i * 0.9)
+		_cranks[i].rotation.x = a
+		_slaves[i].rock = 0.03 if r.braking else 0.07
 		# Po odcięciu machają rękami – „zabierz nas!”.
-		_torsos[i].rotation.z = sin(_time * 7.0 + i) * 0.25 if r.detached else 0.0
+		_slaves[i].set_wave(1.0 if r.detached else 0.0)
+		_slaves[i].pose(a if not r.detached else a + sin(_time * 7.0 + i) * 0.4)
 	if _arm != null:
 		_arm.rotation.x = -0.6 + sin(_time * (9.0 if not r.braking else 3.0)) * 0.6
 	if _ring != null:
@@ -191,35 +193,31 @@ func _build_galley(_tier: int) -> void:
 		_body.add_child(LowPoly.box(Vector3(0.1, 0.1, cage_back - cage_front), _dark, Vector3(s * 1.33, top, (cage_front + cage_back) * 0.5)))
 	for z: float in [cage_front, (cage_front + cage_back) * 0.5, cage_back]:
 		_body.add_child(LowPoly.box(Vector3(WAGON_WIDTH - 0.1, 0.1, 0.1), _dark, Vector3(0, top, z)))
-	# Pedalarze przykuci do korb: trzy rzędy po dwóch.
-	var rags: Array[Color] = [Color("6a5a44"), Color("584a3c"), Color("7a6248"), Color("4e463c")]
-	var skins: Array[Color] = [Color("b07a58"), Color("8a5a40"), Color("c89a76"), Color("6e4a36")]
+	# Pedalarze przykuci do korb: trzy rzędy po dwóch, łańcuch od obroży do pręta klatki.
 	var n := 0
 	for row in 3:
 		for s: float in [-1.0, 1.0]:
 			var seat := Node3D.new()
 			seat.position = Vector3(s * 0.62, DECK_Y + 0.3, cage_front + 0.9 + row * 1.75)
-			seat.add_child(LowPoly.box(Vector3(0.5, 0.12, 0.45), _dark, Vector3(0, 0.2, 0.15)))
-			var torso := Node3D.new()
-			torso.position = Vector3(0, 0.42, 0.12)
-			torso.add_child(LowPoly.box(Vector3(0.42, 0.52, 0.26), Palette.mat(rags[n % 4], 0.95), Vector3(0, 0.26, 0)))
-			torso.add_child(LowPoly.box(Vector3(0.27, 0.27, 0.27), Palette.mat(skins[n % 4], 0.85), Vector3(0, 0.68, -0.02)))
-			# Żelazna obroża i ręce w górze, gdy wołają o ratunek.
-			torso.add_child(LowPoly.box(Vector3(0.34, 0.07, 0.34), _steel, Vector3(0, 0.52, -0.02)))
+			seat.add_child(LowPoly.box(Vector3(0.36, 0.1, 0.4), _dark, Vector3(0, 0.52, 0.22)))
+			seat.add_child(LowPoly.box(Vector3(0.08, 0.5, 0.08), _dark, Vector3(0, 0.25, 0.22)))
+			# Drążek do trzymania i obudowa korby na wale napędowym.
+			seat.add_child(LowPoly.tube(Vector3(-0.25, 0.86, -0.42), Vector3(0.25, 0.86, -0.42), 0.025, _steel))
+			seat.add_child(LowPoly.tube(Vector3(0, 0.3, -0.45), Vector3(0, 0.86, -0.42), 0.03, _dark))
+			seat.add_child(LowPoly.cylinder(0.12, 0.1, _steel, Vector3(0, 0.3, -0.45), Vector3(0, 0, PI * 0.5), 8))
+			var crank := Node3D.new()
+			crank.position = Vector3(0, 0.3, -0.45)
 			for a: float in [-1.0, 1.0]:
-				torso.add_child(LowPoly.box(Vector3(0.1, 0.1, 0.5), Palette.mat(skins[n % 4], 0.85), Vector3(a * 0.27, 0.36, -0.28)))
-			seat.add_child(torso)
-			var legs := Node3D.new()
-			legs.position = Vector3(0, 0.3, -0.05)
-			for a: float in [-1.0, 1.0]:
-				legs.add_child(LowPoly.box(Vector3(0.12, 0.12, 0.55), Palette.mat(rags[(n + 1) % 4], 0.95), Vector3(a * 0.13, a * 0.08, -0.3)))
-			seat.add_child(legs)
-			# Korba generatora i łańcuch do pręta klatki.
-			seat.add_child(LowPoly.cylinder(0.16, 0.08, _steel, Vector3(0, 0.3, -0.62), Vector3(0, 0, PI * 0.5), 8))
-			seat.add_child(LowPoly.tube(Vector3(0, 0.95, 0.1), Vector3(s * 0.7, 1.4, 0.1), 0.025, _dark))
+				crank.add_child(LowPoly.box(Vector3(0.035, 0.38, 0.05), _steel, Vector3(a * 0.12, 0, 0)))
+				crank.add_child(LowPoly.box(Vector3(0.09, 0.03, 0.08), _dark, Vector3(a * 0.17, a * 0.17, 0)))
+			seat.add_child(crank)
+			var slave := HumanFactory.pedaller(HumanFactory.slave_look(n), Vector3(0, 0.66, 0.22), Vector3(0, 0.3, -0.45), 0.17, 0.17, Vector3(0, 0.86, -0.4), 0.17, 0.3)
+			seat.add_child(slave)
+			# Łańcuch od obroży do bocznego pręta klatki.
+			seat.add_child(LowPoly.tube(Vector3(0, 1.22, 0.05), Vector3(s * 0.7, 1.45, 0.1), 0.02, _dark))
 			_body.add_child(seat)
-			_legs.append(legs)
-			_torsos.append(torso)
+			_slaves.append(slave)
+			_cranks.append(crank)
 			n += 1
 	# Wał napędowy przez środek – to oni ciągną całą kolumnę.
 	_body.add_child(LowPoly.cylinder(0.09, cage_back - cage_front, Palette.glow(Palette.GENERATOR_GLOW, 0.9), Vector3(0, DECK_Y + 0.42, (cage_front + cage_back) * 0.5), Vector3(PI * 0.5, 0, 0), 8))
