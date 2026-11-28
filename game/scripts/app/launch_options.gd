@@ -11,6 +11,7 @@ extends RefCounted
 ##   --seed=N           stałe ziarno trasy
 ##   --quit-on-finish   zamknij grę po zapisaniu wyniku (testy dymne)
 ##   --save=ŚCIEŻKA     inny plik postępu (np. user://smoke.json)
+##   --settings=ŚCIEŻKA inny plik ustawień (testy nie ruszają prawdziwego settings.json)
 ##   --screenshots=KAT  zapisuj zrzuty ekranu do katalogu (tylko z renderowaniem)
 ##   --shot-times=a,b   sekundy wyprawy, w których robić zrzuty (domyślnie 4,12)
 ##   --combat-test      pierwsza potyczka z gangiem już po 6 s (testy walki)
@@ -25,6 +26,8 @@ extends RefCounted
 ##   --no-challenges    jazda swobodna bez wyzwań
 ##   --terrain=ID       wymuś teren (canyon/city) – testy, z pominięciem wymagań
 ##   --all-upgrades     jazda z wszystkimi modułami na maks. (podgląd; zapis bez zmian)
+##   --render-scale=S   skala obrazu 3D: 0.5 albo 50 (= 50%); HUD zostaje ostry; nie jest zapamiętywana
+##   --fps=N            limit klatek (15–240; domyślnie z garażu, 60); nie jest zapamiętywany
 
 const DEFAULT_MINUTES := 15.0
 const TEST_MINUTES := 2.0
@@ -37,6 +40,7 @@ var time_scale := 1.0
 var seed_value := -1
 var quit_on_finish := false
 var save_path := "user://progress.json"
+var settings_path := ""
 var screenshot_dir := ""
 var shot_times: Array[float] = [4.0, 12.0]
 var combat_test := false
@@ -60,6 +64,10 @@ var trainer := false
 var plan_path := ""
 var bridge_port := 0
 var time_mode := ""
+## Skala renderu 3D z flagi (0 = z ustawień garażu).
+var render_scale := 0.0
+## Limit klatek z flagi (0 = z ustawień garażu).
+var fps := 0
 
 
 static func parse(args: PackedStringArray) -> LaunchOptions:
@@ -92,6 +100,9 @@ static func parse(args: PackedStringArray) -> LaunchOptions:
 					o.seed_value = value.to_int()
 			"--quit-on-finish":
 				o.quit_on_finish = true
+			"--settings":
+				if value != "":
+					o.settings_path = value
 			"--save":
 				if value != "":
 					o.save_path = value
@@ -134,6 +145,12 @@ static func parse(args: PackedStringArray) -> LaunchOptions:
 			"--time":
 				if value in ["cycle", "day", "dusk", "night", "storm"]:
 					o.time_mode = value
+			"--fps":
+				if value.is_valid_float() and value.to_float() > 0.0:
+					o.fps = FrameLimit.normalize(value.to_float())
+			"--render-scale":
+				if value.is_valid_float() and value.to_float() > 0.0:
+					o.render_scale = RenderScale.normalize(value.to_float())
 			"--bridge-port":
 				if value.is_valid_int():
 					o.bridge_port = clampi(value.to_int(), 1, 65535)

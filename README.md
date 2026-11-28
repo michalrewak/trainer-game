@@ -135,8 +135,30 @@ dla tego pada (inaczej pad udaje mysz).
   wyższą nutą. Wyłączanie w garażu albo opcją startu --mute.
 - **Wartości treningowe**: HUD pokazuje procent FTP i strefę mocy, podsumowanie – NP, IF,
   TSS, kJ i czas w strefach Z1–Z7, garaż – rangę wynikającą z FTP i trening z 7 dni.
-- Postęp zapisuje się w `%APPDATA%\Godot\app_userdata\Wasteland Rider\progress.json`
-  (zapis atomowy z kopią `.bak`), także przy przerwaniu wyprawy albo zamknięciu okna.
+- **Obraz 3D** (garaż, „Obraz: 100%”): 100/85/75/60/50%. Słabsza karta graficzna renderuje
+  świat w mniejszej rozdzielczości (rozciąganie FSR), a napisy i HUD zostają ostre. Jednorazowo:
+  opcja startu `--render-scale=0.6` (albo `60`), bez zapamiętywania.
+- **Klatki** (garaż, obok „Obraz”): limit 30/60/90/120 kl./s, domyślnie 60, bez opcji „bez limitu”
+  (gra bez limitu potrafi zawiesić sterownik karty). V-Sync jest zawsze włączony. Jednorazowo:
+  `--fps=30`. Limit działa tylko z oknem – w trybie `--headless` (testy) gra go nie ustawia;
+  z `--max-fps N` silnika (np. `.tools/render.sh`) gra nigdy nie przekroczy N.
+
+### Zapis postępu
+
+Postęp jest w `%APPDATA%\Godot\app_userdata\Wasteland Rider\progress.json`, ustawienia
+(m.in. FTP) w `settings.json` obok. Zapisuje się po każdej wyprawie, także przerwanej albo
+zamkniętej oknem. W trakcie jazdy co minutę powstaje checkpoint: po awarii (np. utracie karty
+graficznej) wyprawa zostaje dopisana przy następnym starcie – tylko raz, nawet jeśli zdążyła
+się zapisać.
+
+- Zapis jest atomowy: najpierw `progress.json.tmp`, sprawdzenie, potem podmiana. Poprzednia
+  dobra wersja zostaje w `progress.json.bak`.
+- Uszkodzony albo obcięty plik: gra wczytuje kopię `.bak` i pokazuje w garażu czerwony
+  komunikat „UWAGA: ZAPIS”. Przepaść mogła najwyżej ostatnia wyprawa.
+- Gdy i kopia jest zepsuta: start od zera, ale **nic nie jest kasowane**. Zepsute pliki
+  trafiają obok jako `progress_uszkodzony_<data>.json` (i `progress_json_bak_uszkodzony_…`),
+  a garaż podaje ich nazwę. Ustawienia działają tak samo (`settings_uszkodzony_…`).
+- Starsze zapisy wczytują się bez zmian; brakujące pola dostają wartości domyślne.
 
 ## Stan etapów
 
@@ -167,7 +189,9 @@ Szczegóły: [bridge/README.md](bridge/README.md).
    `--sim` (symulator bez sprzętu). Suito nie może być w tym czasie połączone z Zwiftem ani
    inną aplikacją. Garmin Edge dalej nagrywa z pomiaru mocy w rowerze.
 3. W garażu: **Moc: TRENAŻER**. Gra czeka na mostek (czas wyprawy stoi), a po utracie
-   połączenia pauzuje. Przy trenażerze RT też strzela.
+   połączenia pauzuje i dalej odpytuje mostek – gdy trenażer wróci, jazda wznawia się sama.
+   Po zakończeniu wyprawy gra wyłącza ERG (przy zamknięciu okna – próbuje przed wyjściem).
+   Przy trenażerze RT też strzela.
 
 Port: domyślnie 8765. Na tym komputerze **8765 zajmuje inny program** (CutLoop). Uruchom
 wtedy mostek z `--port 8766`, a grę z `-- --bridge-port=8766`; gra zapamięta port.
@@ -179,13 +203,17 @@ wtedy mostek z `--port 8766`, a grę z `-- --bridge-port=8766`; gra zapamięta p
 ```
 
 `--minutes=N`, `--test` (2 min), `--autostart`, `--autopilot` (jazda automatyczna),
+`--settings=user://plik.json` (inne ustawienia – testy nie ruszają prawdziwych),
 `--time-scale=K`, `--seed=N`, `--quit-on-finish`, `--save=user://plik.json`,
 `--screenshots=KATALOG --shot-times=4,12`, `--combat-test`, `--no-combat`,
 `--terrain=city`, `--all-upgrades`, `--challenge-test`, `--no-challenges`, `--raid-test`,
 `--no-raids`, `--convoy-test` (konwój po 5 s, bez zwiadów i wyzwań), `--no-convoys`, `--mute`,
 `--campaign=prog:5` (sesja kampanii: baza/prog/kuznia i numer od 0; 11 = test FTP), `--campaign-short` (krótkie warianty),
 `--window=1920x1080` (okno zamiast pełnego ekranu, np. podgląd układu telewizora), `--trainer`,
-`--plan=res://plans/kanion_4x4.json`, `--time=cycle|day|dusk|night|storm`.
+`--plan=res://plans/kanion_4x4.json`, `--time=cycle|day|dusk|night|storm`,
+`--render-scale=0.5` (skala obrazu 3D: 0.25–1 albo 25–100; HUD ostry; nie zapamiętywana),
+`--fps=30` (limit klatek 15–240; domyślnie z garażu, 60; nie zapamiętywany),
+`--bridge-port=8766`.
 Szczegóły: `game/scripts/app/launch_options.gd`.
 
 ## Testy (bez sprzętu)
@@ -204,16 +232,22 @@ Pojedynczo:
 .tools/godot-4.7.2/Godot_v4.7.2-stable_win64_console.exe --headless --path game --script res://tests/run_tests.gd
 ```
 
+Rozłączenie trenażera bez sprzętu i bez Pythona: atrapa mostka w Godocie
+(`--script res://tests/integration/fake_bridge.gd -- --port=8767 --seconds=12`) kończy pracę
+po zadanym czasie jak zerwany mostek. Gra z `--trainer --bridge-port=8767
+--settings=user://test_settings.json` pauzuje, a po drugim uruchomieniu atrapy sama jedzie dalej.
+
 ## Struktura
 
 ```
 game/
   project.godot           ustawienia, Input Map (generowana: tools/generate_input_map.gd)
   scenes/                 sceny .tscn (wyprawa, buggy, garaż, HUD, pauza, podsumowanie)
-  scripts/power/          PowerSource (interfejs) + źródła: pad, skrypt (autopilot)
+  scripts/power/          PowerSource (interfejs) + źródła: pad, skrypt (autopilot), trenażer;
+                          nowe źródło = nowa klasa + wpis w PowerSourceFactory, bez zmian w kontrolerze
   scripts/sim/            czysta logika: pojazd, pasy, trasa, walka, wyprawa, autopilot
   scripts/progression/    ulepszenia, moduły (Loadout), tereny
-  scripts/save/           zapis postępu (JSON)
+  scripts/save/           zapis postępu i ustawień (JSON atomowo, kopia .bak, kwarantanna)
   scripts/view/, ui/      widoki 3D i interfejs
   tests/                  runner testów, testy jednostkowe, kontrola kompilacji
 tools/                    get-godot.ps1, test.ps1

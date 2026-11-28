@@ -62,6 +62,14 @@ func get_label() -> String:
 	return "PAD"
 
 
+func get_record_tag() -> String:
+	return "pad"
+
+
+func uses_gamepad_trigger() -> bool:
+	return true
+
+
 ## Symulacja ERG na padzie (etap 4): tempomat sam ustawia się na moc z planu treningu,
 ## tak jak zrobi to trenażer w trybie ERG. Trigger nadal może chwilowo dodać mocy,
 ## a krzyżak ↑/↓ – skorygować o ±10 W do następnego kroku planu.

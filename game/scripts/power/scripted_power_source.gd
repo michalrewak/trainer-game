@@ -50,5 +50,13 @@ func get_label() -> String:
 	return "AUTO"
 
 
+func get_record_tag() -> String:
+	return "auto"
+
+
+func sets_records() -> bool:
+	return false
+
+
 func get_hint() -> String:
 	return "AUTOPILOT"

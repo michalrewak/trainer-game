@@ -36,11 +36,12 @@ var _last_minute_shown := false
 var _shots_done: Dictionary = {}
 var _tilt := 0.0
 var _checkpoint_t := 0.0
+var _pause_watch := PowerPauseWatch.new()
 
 
 func _ready() -> void:
 	sun.look_at_from_position(Vector3.ZERO, Vector3(-0.35, -0.75, -0.55), Vector3.UP)
-	power = PowerSourceFactory.create(App.power_source_kind(), App.bridge_url())
+	power = App.create_power_source()
 	if App.options.autopilot:
 		autopilot = Autopilot.new()
 	sim = RunSimulation.new(App.run_duration_s(), App.run_seed())
@@ -100,6 +101,14 @@ func _ready() -> void:
 	sim.combat.raider_spawned.connect(_on_raider_spawned)
 	pause_menu.resume_requested.connect(_resume)
 	pause_menu.end_requested.connect(_end_early)
+	# W pauzie źródło mocy jest dalej odpytywane (timer działa przy zatrzymanym drzewie).
+	var watch_timer := Timer.new()
+	watch_timer.wait_time = PowerPauseWatch.INTERVAL_S
+	watch_timer.process_mode = Node.PROCESS_MODE_WHEN_PAUSED
+	watch_timer.ignore_time_scale = true
+	watch_timer.timeout.connect(_on_pause_watch)
+	add_child(watch_timer)
+	watch_timer.start()
 	Input.joy_connection_changed.connect(_on_joy_connection_changed)
 	_had_pad = not Input.get_connected_joypads().is_empty()
 	App.active_run = self
@@ -153,6 +162,9 @@ func _time_of_day() -> float:
 func _exit_tree() -> void:
 	# Menu i garaż rysujemy bez wyginania świata.
 	RenderingServer.global_shader_parameter_set(&"bend_on", 0.0)
+	# Źródło mocy oddaje opór i zamyka łącze (trenażer nie zostaje w ERG po wyprawie).
+	if power != null:
+		power.release()
 
 
 ## Pauza przez zdarzenie (nie odpytywanie w _process): to samo wciśnięcie, które wznawia
@@ -169,12 +181,14 @@ func _ride(delta: float) -> void:
 		hud.show_message(notice, 5.0)
 	match power.get_status():
 		PowerSource.Status.CONNECTING:
-			# Czekamy na trenażer – czas wyprawy stoi, nic nie przepada.
-			hud.set_persistent_message("Łączenie z trenażerem: %s\n(uruchom mostek bridge/; port zajęty? --bridge-port=8766)" % App.bridge_url())
+			# Czekamy na źródło mocy – czas wyprawy stoi, nic nie przepada.
+			hud.set_persistent_message(power.get_status_text())
 			_update_views(delta, 0.0)
 			return
 		PowerSource.Status.LOST:
-			_pause("Trenażer rozłączony – mostek próbuje połączyć się ponownie")
+			# Utrata źródła: pauza (nigdy przerwanie wyprawy); wznowi się sama, gdy źródło wróci.
+			_pause(power.get_status_text())
+			_pause_watch.paused_by_power = true
 			return
 	var dir := 0
 	var steer := 0.0
@@ -189,7 +203,7 @@ func _ride(delta: float) -> void:
 		sim.request_lane_change(dir)
 	sim.combat.aim = Input.get_vector(&"aim_left", &"aim_right", &"aim_up", &"aim_down")
 	# LT strzela zawsze; RT dodatkowo, gdy moc daje trenażer (RT nie jest wtedy „pedałem”).
-	var rt_fires := not (power is GamepadPowerSource) and Input.get_action_raw_strength(&"power_trigger") > 0.3
+	var rt_fires := not power.uses_gamepad_trigger() and Input.get_action_raw_strength(&"power_trigger") > 0.3
 	sim.combat.fire_held = Input.is_action_pressed(&"fire") or rt_fires
 	if Input.is_action_just_pressed(&"boost"):
 		_fire_boost(true)
@@ -771,9 +785,9 @@ func _tick_records(delta: float) -> void:
 	if _record_t < 1.0:
 		return
 	_record_t = 0.0
-	var source := App.power_source_tag()
-	if source == "auto":
+	if not power.sets_records():
 		return
+	var source := power.get_record_tag()
 	var metrics := sim.expedition.metrics
 	for i in TrainingMetrics.BEST_KEYS.size():
 		var key := TrainingMetrics.BEST_KEYS[i]
@@ -1017,10 +1031,21 @@ func _pause(reason: String) -> void:
 
 
 func _resume() -> void:
+	_pause_watch.paused_by_power = false
 	pause_menu.close()
 	hud.visible = true
 	get_tree().paused = false
 	_state = State.RIDING
+
+
+func _on_pause_watch() -> void:
+	if _state != State.PAUSED:
+		return
+	match _pause_watch.tick(power):
+		PowerPauseWatch.Action.RESUME:
+			_resume()
+		PowerPauseWatch.Action.UPDATE_REASON:
+			pause_menu.set_reason(power.get_status_text())
 
 
 func _end_early() -> void:
@@ -1031,7 +1056,8 @@ func _end_early() -> void:
 
 func _summary(completed: bool) -> Dictionary:
 	var s := sim.expedition.to_summary(completed)
-	s["source"] = App.power_source_tag()
+	s["source"] = power.get_record_tag()
+	s["sets_records"] = power.sets_records()
 	s["contracts"] = sim.contracts.to_summary()
 	if not _campaign.is_empty():
 		s["campaign"] = {
@@ -1055,7 +1081,6 @@ func _commit(completed: bool) -> void:
 	_saved = true
 	_state = State.DONE
 	power.set_erg_target(0.0)
-	App.clear_checkpoint()
 	App.finish_run(_summary(completed and sim.expedition.finished))
 
 
@@ -1064,9 +1089,7 @@ func save_partial_run() -> void:
 	if _saved:
 		return
 	_saved = true
-	App.clear_checkpoint()
-	App.progress.record_run(_summary(sim.expedition.finished))
-	App.progress.save_data()
+	App.save_interrupted_run(_summary(sim.expedition.finished))
 
 
 # --- Zdarzenia -----------------------------------------------------------------
@@ -1087,7 +1110,7 @@ func _on_joy_connection_changed(_device: int, connected: bool) -> void:
 	if connected:
 		_had_pad = true
 		return
-	if _had_pad and power is GamepadPowerSource and Input.get_connected_joypads().is_empty():
+	if _had_pad and power.uses_gamepad_trigger() and Input.get_connected_joypads().is_empty():
 		_pause("Pad rozłączony – połącz go i wciśnij Start / Esc")
 
 

@@ -37,6 +37,40 @@ func get_hint() -> String:
 	return ""
 
 
+## Opis stanu dla gracza, gdy źródło nie jest ACTIVE (powód czekania albo pauzy), np.
+## „Brak mostka trenażera – uruchom bridge”. Pusty, gdy nie ma nic do powiedzenia.
+func get_status_text() -> String:
+	return ""
+
+
+## Utrzymanie połączenia w czasie pauzy wyprawy (gdy update() nie jest wołane). Po powrocie
+## do ACTIVE gra sama wznawia wyprawę wstrzymaną przez utratę źródła.
+func poll_connection() -> void:
+	pass
+
+
+## Klucz źródła w zapisie: osobne tabele rekordów (np. "pad", "trainer") i pole "source"
+## w historii wypraw. Każda implementacja podaje własny.
+func get_record_tag() -> String:
+	return "inne"
+
+
+## Czy wyniki z tego źródła liczą się do rekordów i zmieniają FTP (autopilot – nie).
+func sets_records() -> bool:
+	return true
+
+
+## Czy moc pochodzi z triggera pada. Wtedy RT jest „pedałem” (nie strzela), a rozłączenie
+## pada pauzuje wyprawę.
+func uses_gamepad_trigger() -> bool:
+	return false
+
+
+## Koniec korzystania ze źródła (koniec wyprawy, zamknięcie gry): zdejmuje opór, zamyka łącze.
+func release() -> void:
+	set_erg_target(0.0)
+
+
 ## Jednorazowe komunikaty dla gracza (np. „trigger pada jest cyfrowy”). Zwraca i czyści.
 func take_notices() -> Array[String]:
 	var out := _notices.duplicate()
