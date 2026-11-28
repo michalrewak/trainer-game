@@ -16,8 +16,8 @@ signal destroyed
 const KILL_RATIO := 0.85
 const NEAR_M := 24.0
 const FAR_M := 78.0
-const REWARD_SCRAP := 400
-const REWARD_FUEL := 3
+const REWARD_SCRAP := 1500
+const REWARD_FUEL := 12
 const REWARD_CREW := 2
 
 var active := false
@@ -91,7 +91,7 @@ func _destroy(sim: RunSimulation) -> void:
 	boss.exposed = false
 	boss.hp = 0
 	boss.set_state(RaiderModel.State.DESTROYED)
-	sim.expedition.add_scrap(REWARD_SCRAP)
-	sim.expedition.add_fuel(REWARD_FUEL)
+	sim.expedition.add_scrap(REWARD_SCRAP, 1.0, Economy.SRC_BOSS)
+	sim.expedition.add_fuel(REWARD_FUEL, Economy.SRC_BOSS)
 	sim.expedition.pedalers_freed += REWARD_CREW
 	destroyed.emit()

@@ -4,7 +4,8 @@ extends RefCounted
 ## wie, do czego dąży, a nagroda przychodzi co kilka minut – to trzyma uwagę między
 ## większymi wydarzeniami. Zestaw: jedno zlecenie treningowe (widełki, strefa, praca),
 ## jedno zręcznościowe i jedno „duże” (konwój, osada) albo drugie zręcznościowe.
-## Cele skalują się z długością wyprawy i FTP. Czysta logika.
+## Cele skalują się z długością wyprawy i FTP (także prędkość: liczona od FTP, nie na sztywno),
+## a nagroda – z długością wyprawy (Economy.contract_reward). Czysta logika.
 
 signal completed(contract: Dictionary)
 signal all_completed
@@ -26,7 +27,7 @@ func setup(minutes: float, ftp_w: float, seed_value: int, opts: Dictionary = {})
 	rng.seed = seed_value + 7717
 	var combat := bool(opts.get("combat", true))
 	var workout := bool(opts.get("workout", false))
-	var reward := clampi(roundi(30.0 + 10.0 * minutes), 40, 150)
+	var reward := Economy.contract_reward(minutes)
 	var seconds := minutes * 60.0
 
 	var training: Array[Dictionary] = [_make(Kind.IN_BAND, snappedf(seconds * 0.4, 10.0), reward, 0)]
@@ -37,7 +38,7 @@ func setup(minutes: float, ftp_w: float, seed_value: int, opts: Dictionary = {})
 		_make(Kind.SCRAP, clampf(roundf(minutes * 8.0), 10.0, 240.0), reward, 0),
 		_make(Kind.STREAK, 2.0 if minutes < 10.0 else 3.0, reward, 0),
 		_make(Kind.NEAR_MISS, minf(8.0, 2.0 + floorf(minutes / 6.0)), reward, 0),
-		_make(Kind.SPEED, 45.0, reward, 0),
+		_make(Kind.SPEED, Economy.speed_goal_kmh(ftp_w), reward, 0),
 	]
 	if combat:
 		action.append(_make(Kind.RAIDERS, clampf(roundf(minutes / 4.0), 1.0, 8.0), reward, 0))

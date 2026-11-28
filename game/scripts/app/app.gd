@@ -40,6 +40,7 @@ func _ready() -> void:
 		# --bridge-port jest zapamiętywany od razu, nie dopiero przy następnym zapisie ustawień.
 		settings["bridge_port"] = options.bridge_port
 		_save_settings()
+	UpgradeCatalog.rider_ftp_w = ftp_w()
 	selected_minutes = options.minutes if options.minutes_from_cli else float(settings.get("minutes", LaunchOptions.DEFAULT_MINUTES))
 	selected_terrain = str(settings.get("terrain", "canyon"))
 	if not TerrainCatalog.is_unlocked(selected_terrain, progress.loadout(), ftp_w()):
@@ -267,6 +268,7 @@ func ftp_w() -> float:
 
 func set_ftp_w(value: float) -> void:
 	settings["ftp"] = clampf(roundf(value / 5.0) * 5.0, 80.0, 500.0)
+	UpgradeCatalog.rider_ftp_w = ftp_w()
 	_save_settings()
 
 

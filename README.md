@@ -78,8 +78,9 @@ dla tego pada (inaczej pad udaje mysz).
   dopalacz, pancerz, kondensator, wieżyczka, taran, zawieszenie, chwytak. Każdy poziom
   widać na pojeździe. Przyczepa nie jest modułem: doczepiasz ją tylko na czas zadania
   „dowieź łup” po napadzie. Większe podwozie
-  pozwala montować wyższe poziomy modułów i wymaga wypracowanych kilodżuli (400 kJ i
-  2000 kJ łącznej pracy), więc nie da się go kupić samym złomem. Podsumowanie wyprawy
+  pozwala montować wyższe poziomy modułów i wymaga wypracowanej pracy: 4 i 13 godzin na
+  poziomie FTP, przeliczone na kJ od twojego FTP (przy FTP 200 W: 2880 i 9360 kJ), więc nie
+  da się go kupić samym złomem. Podsumowanie wyprawy
   podpowiada najbliższy cel. Wybór terenu: Kanion Rdzy, Martwe Miasto (wymaga pancerza i
   FTP ≥ 150 W). Ustawienie FTP i auto-ognia.
 - **Tryb wolny – wyzwania**: gra sama proponuje wyzwania i dyktuje opór. Podjazd 5% to
@@ -125,6 +126,11 @@ dla tego pada (inaczej pad udaje mysz).
 - **Zlecenia**: trzy cele na wyprawę widoczne w prawym górnym rogu (jedno treningowe, np.
   czas w widełkach, i dwa zręcznościowe albo „duże”: konwój, osada). Nagroda w złomie,
   za komplet dodatkowy kanister.
+- **Fracht**: osada docelowa płaci za kurs – punkty TSS przejechane w widełkach × stawka
+  (pełna przy widełkach planu treningowego, ćwierć w jeździe swobodnej) × odsetek czasu
+  w widełkach. Dokładna jazda opłaca się najbardziej; przerwana wyprawa – bez frachtu.
+  Dochód liczy się od względnego wysiłku: przy tym samym procencie FTP słabszy i silniejszy
+  jeździec zarabiają podobnie (silniejszy jedzie dalej, ale po rzadszej trasie).
 - **Skrzynie** ze znakiem zapytania: losowo deszcz zębatek, kanister, pełny dopalacz
   z kondensatorami albo złota zębatka. **Unik o włos** (zjazd z pasa wraku w ostatniej chwili)
   daje punkty passy.
@@ -237,6 +243,17 @@ Rozłączenie trenażera bez sprzętu i bez Pythona: atrapa mostka w Godocie
 po zadanym czasie jak zerwany mostek. Gra z `--trainer --bridge-port=8767
 --settings=user://test_settings.json` pauzuje, a po drugim uruchomieniu atrapy sama jedzie dalej.
 
+Raport ekonomii (dochód złomu i paliwa z podziałem na źródła, przed i po strojeniu, dla FTP
+150–300, jazdy swobodnej i sesji kampanii, jeźdźca dokładnego i niedbałego, liczba jazd
+na każde ulepszenie i sprawdzenie celów). Pełny trwa kilka minut, `-Quick` około minuty:
+
+```bash
+powershell -ExecutionPolicy Bypass -File tools/economy.ps1
+```
+
+Zasady ekonomii (rewir według rangi, fracht za kurs, praca na podwozie liczona od FTP) są
+opisane w [docs/swiat.md](docs/swiat.md#5a-ekonomia-płaci-względny-wysiłek).
+
 ## Struktura
 
 ```
@@ -250,7 +267,7 @@ game/
   scripts/save/           zapis postępu i ustawień (JSON atomowo, kopia .bak, kwarantanna)
   scripts/view/, ui/      widoki 3D i interfejs
   tests/                  runner testów, testy jednostkowe, kontrola kompilacji
-tools/                    get-godot.ps1, test.ps1
+tools/                    get-godot.ps1, test.ps1, economy.ps1 (raport ekonomii)
 ```
 
 Reszta gry zna tylko interfejs `PowerSource` (`get_power_watts`, `get_cadence`, status,

@@ -35,6 +35,16 @@ var max_speed_mps := 0.0
 var finished := false
 ## Wartości treningowe (strefy, NP, IF, TSS). FTP ustawia kontroler wyprawy.
 var metrics := TrainingMetrics.new()
+## Dochód z podziałem na źródła (Economy.SRC_* -> sztuki). Straty liczy scrap_lost.
+var income_scrap: Dictionary = {}
+var income_fuel: Dictionary = {}
+## Fracht (Economy): czas z celem mocy, czas w widełkach i punkty TSS zebrane w widełkach.
+var target_s := 0.0
+var band_s := 0.0
+var band_tss := 0.0
+## Zapłata za kurs wypłacona przy wjeździe do osady (0 = kurs niedokończony).
+var fracht := 0
+var _fracht_paid := false
 
 
 func _init(p_duration_s: float = 900.0) -> void:
@@ -57,34 +67,47 @@ func tick(delta: float, power_w: float, speed_mps: float, p_distance_m: float) -
 
 
 ## multiplier: mnożnik passy (zębatki z trasy); łup z napadów i konwojów idzie bez niego.
-func add_scrap(amount: int, multiplier: float = 1.0) -> void:
+## source: skąd pochodzi złom (Economy.SRC_*) – do raportu ekonomii; nadwyżka z passy
+## liczy się osobno jako Economy.SRC_STREAK.
+func add_scrap(amount: int, multiplier: float = 1.0, source: String = Economy.SRC_OTHER) -> void:
 	_bonus_acc += amount * (scrap_bonus + maxf(multiplier, 1.0) - 1.0)
 	var extra := floori(_bonus_acc)
 	_bonus_acc -= extra
 	scrap += amount + extra
 	scrap_collected += amount + extra
+	_count(income_scrap, source, amount)
+	_count(income_scrap, Economy.SRC_STREAK, extra)
 
 
-func add_fuel(amount: int) -> void:
+func add_fuel(amount: int, source: String = Economy.SRC_OTHER) -> void:
 	fuel += amount
+	_count(income_fuel, source, amount)
 
 
-## Utrata części złomu przy zderzeniu: 15% (w górę), co najmniej 3, nie więcej niż jest.
+static func _count(book: Dictionary, source: String, amount: int) -> void:
+	if amount != 0:
+		book[source] = int(book.get(source, 0)) + amount
+
+
+## Utrata części złomu przy zderzeniu: 15% (w górę), co najmniej 3, najwyżej
+## Economy.LOSS_CAP_HIT (wypada tyle, ile zmieści się w rozbitej skrzyni ładunkowej).
 ## Pancerz (scrap_loss_factor) zmniejsza stratę.
 func lose_scrap_on_hit() -> int:
 	collisions += 1
-	return _lose(maxi(3, ceili(scrap * 0.15)))
+	return _lose(mini(Economy.LOSS_CAP_HIT, maxi(3, ceili(scrap * 0.15))))
 
 
-## Rabunek przy udanym taranowaniu przez gang: 10% (w górę), co najmniej 2.
+## Rabunek przy udanym taranowaniu przez gang: 10% (w górę), co najmniej 2, najwyżej
+## Economy.LOSS_CAP_RAID (tyle, ile gang zdąży przerzucić w biegu).
 func lose_scrap_to_raid() -> int:
 	raids_lost += 1
-	return _lose(maxi(2, ceili(scrap * 0.10)))
+	return _lose(mini(Economy.LOSS_CAP_RAID, maxi(2, ceili(scrap * 0.10))))
 
 
-## Trafienie pociskiem z wieży osady: 6% złomu (w górę), co najmniej 2.
+## Trafienie pociskiem z wieży osady: 6% złomu (w górę), co najmniej 2, najwyżej
+## Economy.LOSS_CAP_SHELL.
 func lose_scrap_to_shell() -> int:
-	return _lose(maxi(2, ceili(scrap * 0.06)))
+	return _lose(mini(Economy.LOSS_CAP_SHELL, maxi(2, ceili(scrap * 0.06))))
 
 
 func _lose(base: int) -> int:
@@ -94,6 +117,32 @@ func _lose(base: int) -> int:
 	scrap -= lost
 	scrap_lost += lost
 	return lost
+
+
+## Jazda z celem mocy: liczy czas w widełkach i punkty TSS do frachtu. precision: stawka za
+## szerokość widełek (Economy.band_precision) – kurs z rozkładem płaci pełną stawkę.
+func track_band(delta: float, target_w: float, in_band: bool, precision: float = 1.0) -> void:
+	if finished or delta <= 0.0 or target_w <= 0.0:
+		return
+	target_s += delta
+	if in_band:
+		band_s += delta
+		band_tss += Economy.tss_points(delta, target_w, metrics.ftp_w) * precision
+
+
+## Punktualność kursu 0..1: odsetek czasu z celem spędzonego w widełkach.
+func punctuality() -> float:
+	return band_s / target_s if target_s > 0.0 else 0.0
+
+
+## Wjazd do osady: osada płaci fracht za kurs (raz na wyprawę).
+func pay_fracht() -> int:
+	if _fracht_paid:
+		return 0
+	_fracht_paid = true
+	fracht = Economy.fracht(band_tss, punctuality())
+	add_scrap(fracht, 1.0, Economy.SRC_FRACHT)
+	return fracht
 
 
 func time_left_s() -> float:
@@ -141,6 +190,8 @@ func to_summary(completed: bool) -> Dictionary:
 		"avg_speed_kmh": snappedf(average_speed_kmh(), 0.1),
 		"max_speed_kmh": snappedf(max_speed_mps * 3.6, 0.1),
 		"energy_kj": roundi(energy_j / 1000.0),
+		"fracht": fracht,
+		"punctuality_pct": roundi(punctuality() * 100.0),
 	}
 	out.merge(metrics.to_summary())
 	return out

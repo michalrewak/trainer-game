@@ -22,7 +22,10 @@ var inertia_kg := 18.0
 var cda_m2 := 0.40
 var crr := 0.006
 var air_density := 1.2
-var min_drive_speed_mps := 2.0
+## Prędkość, poniżej której siła napędu przestaje rosnąć (P / v). Musi być mała: przy 2 m/s
+## jeździec poniżej ~120 W stawał w miejscu na 6% podjeździe (jak na rowerze bez lekkiego
+## przełożenia). Siłę z góry i tak ogranicza max_drive_force_n.
+var min_drive_speed_mps := 0.5
 var max_drive_force_n := 220.0
 var engine_multiplier := 1.0
 var grade := 0.0
