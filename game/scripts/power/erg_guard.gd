@@ -9,7 +9,9 @@ extends RefCounted
 ##    kadencja spada jeszcze bardziej i kolarz staje. Gdy kadencja jest za niska dłużej niż
 ##    LOW_HOLD_S (albo moc wyraźnie poniżej celu przy słabej kadencji), Zębatka zdejmuje część
 ##    oporu (RELIEF_FRACTION celu). Przy zatrzymaniu – prawie cały (STOP_W), żeby dało się ruszyć.
-##    Po powrocie kadencji powyżej RECOVER_RPM opór wraca płynnie do celu w RECOVER_S sekund.
+##    Po powrocie kadencji powyżej RECOVER_RPM (albo stałym kręceniu co najmniej RECOVER_SLOW_RPM
+##    przez RECOVER_SLOW_S) opór wraca płynnie do celu w RECOVER_S sekund. Nawrót spirali
+##    w czasie powrotu to nowy epizod.
 ##
 ## Nadrzędne: cel planu, widełki w HUD i metryki treningu (zgodność, NP, TSS) liczy się dalej
 ## względem planu i z mocy z nóg. Straż zmienia wyłącznie komendę ERG, a czas z ulgą jest
@@ -35,6 +37,14 @@ const STOP_HOLD_S := 1.0
 ## Powrót: kadencja powyżej RECOVER_RPM, opór wraca do celu w RECOVER_S.
 const RECOVER_RPM := 65.0
 const RECOVER_S := 6.0
+## Albo: kadencja stale co najmniej RECOVER_SLOW_RPM przez RECOVER_SLOW_S (kolarz kręci spokojnie,
+## ale już nie spiralą – ulga nie może trwać bez końca, bo HUD pokazuje cel planu).
+const RECOVER_SLOW_RPM := LOW_RPM + 5.0
+const RECOVER_SLOW_S := 5.0
+## Po dużym skoku celu (o więcej niż SAG_JUMP_RATIO) warunek „moc poniżej SAG_RATIO celu” czeka
+## tyle sekund: moc trenażera zostaje chwilę w tyle za rampą i to nie jest spirala.
+const SAG_GRACE_S := RAMP_S + 2.5
+const SAG_JUMP_RATIO := 0.1
 ## Ulga: tyle celu, ale nie mniej niż RELIEF_MIN_W (i nigdy więcej niż cel).
 const RELIEF_FRACTION := 0.55
 const RELIEF_MIN_W := 50.0
@@ -63,6 +73,8 @@ var _cap_from := 0.0
 var _recover_t := 0.0
 var _low_s := 0.0
 var _stop_s := 0.0
+var _slow_ok_s := 0.0
+var _sag_grace := 0.0
 var _cadence_seen := false
 var _last_power := 0.0
 var _sent := -1
@@ -91,6 +103,8 @@ func set_target(watts: float) -> void:
 		_ramp_from = ramped_target()
 	else:
 		_ramp_from = clampf(_last_power, w * 0.5, w * 1.5)
+	if absf(w - _ramp_from) > w * SAG_JUMP_RATIO:
+		_sag_grace = SAG_GRACE_S
 	_target = w
 	_ramp_t = 0.0
 
@@ -115,6 +129,7 @@ func update(delta: float, cadence: float, power_w: float) -> void:
 	_last_power = power_w
 	_since_send += delta
 	_ramp_t = minf(_ramp_t + delta, RAMP_S)
+	_sag_grace = maxf(_sag_grace - delta, 0.0)
 	if cadence > 0.5:
 		_cadence_seen = true
 	if not is_armed():
@@ -125,9 +140,10 @@ func update(delta: float, cadence: float, power_w: float) -> void:
 	var goal := ramped_target()
 	_stop_s = _stop_s + delta if cadence < STOP_RPM else 0.0
 	var low := cadence < LOW_RPM
-	if phase == Phase.NORMAL:
+	if phase == Phase.NORMAL and _sag_grace <= 0.0:
 		low = low or (cadence < SAG_RPM and power_w < goal * SAG_RATIO)
 	_low_s = _low_s + delta if low else 0.0
+	_slow_ok_s = _slow_ok_s + delta if cadence >= RECOVER_SLOW_RPM else 0.0
 	match phase:
 		Phase.NORMAL, Phase.RECOVERING:
 			if _stop_s >= STOP_HOLD_S:
@@ -141,10 +157,10 @@ func update(delta: float, cadence: float, power_w: float) -> void:
 		Phase.RELIEF:
 			if _stop_s >= STOP_HOLD_S:
 				_enter(Phase.STOPPED)
-			elif cadence > RECOVER_RPM:
+			elif cadence > RECOVER_RPM or _slow_ok_s >= RECOVER_SLOW_S:
 				_start_recovery()
 		Phase.STOPPED:
-			if cadence > RECOVER_RPM:
+			if cadence > RECOVER_RPM or _slow_ok_s >= RECOVER_SLOW_S:
 				_start_recovery()
 	if phase != Phase.NORMAL:
 		relief_s += delta
@@ -212,10 +228,13 @@ func _cap(goal: float) -> float:
 func _enter(p: Phase) -> void:
 	if p == phase:
 		return
-	var was_normal := phase == Phase.NORMAL
+	# Z jazdy albo z powrotu (opór już wracał, a kadencja znów siadła) – nowy epizod.
+	# Ulga -> postój to ten sam epizod, tylko z mocniejszym zdjęciem oporu.
+	var fresh := phase == Phase.NORMAL or phase == Phase.RECOVERING
 	phase = p
 	_low_s = 0.0
-	if was_normal:
+	_slow_ok_s = 0.0
+	if fresh:
 		episodes += 1
 		relief_started.emit(p == Phase.STOPPED)
 	elif p == Phase.STOPPED:
@@ -226,6 +245,7 @@ func _start_recovery() -> void:
 	_cap_from = _cap(ramped_target())
 	_recover_t = 0.0
 	_low_s = 0.0
+	_slow_ok_s = 0.0
 	phase = Phase.RECOVERING
 
 

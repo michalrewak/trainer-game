@@ -94,6 +94,12 @@ func set_erg_target(_watts: float) -> void:
 	pass
 
 
+## Gra informuje, że wysyłany cel ERG jest teraz obniżoną ulgą straży (ErgGuard), a nie celem
+## planu – źródło może to pokazać w podpowiedzi HUD.
+func set_erg_relief(_relief: bool) -> void:
+	pass
+
+
 ## Tryb symulacji: nachylenie w procentach (np. 4.5 = 4,5%).
 func set_grade(_grade_percent: float) -> void:
 	pass

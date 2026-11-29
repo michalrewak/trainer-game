@@ -241,6 +241,7 @@ func _ride(delta: float) -> void:
 		_send_terrain_grade()
 	erg_guard.update(delta, power.get_cadence(), p)
 	_flush_erg()
+	power.set_erg_relief(erg_guard.is_relieving())
 	_update_views(delta, p)
 	_update_challenge_hud()
 	_tick_chatter(delta, p)

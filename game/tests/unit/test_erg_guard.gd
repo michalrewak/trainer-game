@@ -160,11 +160,66 @@ func test_recovery_is_smooth_and_returns_to_target() -> void:
 
 func test_relapse_during_recovery() -> void:
 	var g := _steady(250.0)
+	var events: Array[bool] = []
+	g.relief_started.connect(func(stopped: bool) -> void: events.append(stopped))
 	_ride(g, 2.5, 40.0, 140.0)
 	_ride(g, 2.0, 80.0, 180.0)
 	assert_true(g.is_recovering())
 	_ride(g, ErgGuard.LOW_HOLD_S + 0.2, 45.0, 150.0)
 	assert_eq(g.phase, ErgGuard.Phase.RELIEF, "kadencja znów siadła – znowu ulga")
+	assert_eq(g.episodes, 2, "nawrót w czasie powrotu to nowy epizod")
+	assert_eq(events.size(), 2, "i nowy sygnał (Zębatka, test FTP)")
+	# Postój po nawrocie: ten sam epizod, tylko mocniejsze zdjęcie oporu.
+	_ride(g, 1.5, 0.0, 0.0)
+	assert_eq(g.phase, ErgGuard.Phase.STOPPED)
+	assert_eq(g.episodes, 2)
+	assert_eq(events, [false, false, true] as Array[bool])
+
+
+func test_relapse_into_stop_during_recovery_is_new_episode() -> void:
+	var g := _steady(250.0)
+	_ride(g, 2.5, 40.0, 140.0)
+	_ride(g, 1.0, 80.0, 180.0)
+	assert_true(g.is_recovering())
+	_ride(g, 1.5, 0.0, 0.0)
+	assert_eq(g.phase, ErgGuard.Phase.STOPPED)
+	assert_eq(g.episodes, 2)
+
+
+func test_steady_moderate_cadence_ends_relief() -> void:
+	# Kolarz po uldze kręci spokojnie 58 obr/min: to już nie spirala, opór musi wrócić do planu.
+	var g := _steady(250.0)
+	_ride(g, 2.5, 40.0, 140.0)
+	assert_eq(g.phase, ErgGuard.Phase.RELIEF)
+	_ride(g, ErgGuard.RECOVER_SLOW_S - 0.5, 58.0, g.output())
+	assert_eq(g.phase, ErgGuard.Phase.RELIEF, "jeszcze chwilę czekamy")
+	_ride(g, 1.0, 58.0, g.output())
+	assert_true(g.is_recovering(), "stałe 58 obr/min – opór zaczyna wracać")
+	_ride(g, ErgGuard.RECOVER_S + 0.5, 58.0, 250.0)
+	assert_eq(g.phase, ErgGuard.Phase.NORMAL)
+	assert_near(g.output(), 250.0, 1e-6)
+
+
+func test_steady_moderate_cadence_ends_stop() -> void:
+	var g := _steady(250.0)
+	_ride(g, 1.5, 0.0, 0.0)
+	assert_eq(g.phase, ErgGuard.Phase.STOPPED)
+	_ride(g, ErgGuard.RECOVER_SLOW_S + 0.2, 56.0, 40.0)
+	assert_true(g.is_recovering(), "po postoju (np. picie) wystarczy spokojnie kręcić")
+
+
+func test_target_jump_gives_sag_grace() -> void:
+	# Skok celu 150 -> 350 W przy 57 obr/min: moc trenażera chwilę zostaje za rampą – to nie spirala.
+	var g := _steady(150.0)
+	g.set_target(350.0)
+	var t := 0.0
+	while t < ErgGuard.SAG_GRACE_S - 0.2:
+		_ride(g, 0.1, 57.0, minf(150.0 + t * 30.0, 350.0))
+		t += 0.1
+	assert_false(g.is_relieving(), "bez fałszywej ulgi na starcie interwału")
+	# Po okresie łaski słaba moc przy słabej kadencji znów jest sygnałem spirali.
+	_ride(g, ErgGuard.LOW_HOLD_S + 0.5, 57.0, 180.0)
+	assert_true(g.is_relieving())
 
 
 func test_source_without_cadence_keeps_protection_off() -> void:
@@ -234,7 +289,8 @@ func test_guard_drives_trainer_through_bridge_protocol() -> void:
 
 ## Kolarz w ERG: trzyma wysyłany cel, dopóki mieści się w jego możliwościach; powyżej –
 ## kadencja siada (spirala). Zwraca [koniec testu w s albo -1, czas przekroczenia możliwości].
-func _ramp_with_guard(capacity_w: float, dip_at_s: float = -1.0, dip_s: float = 0.0) -> Array:
+## `dips` – lista par [początek s, czas trwania s] chwilowych zachwiań kadencji.
+func _ramp_with_guard(capacity_w: float, dips: Array = []) -> Array:
 	var ftp := 250.0
 	var plan := CampaignCatalog.ramp_test_plan()
 	var ramp := RampTest.new(plan, ftp)
@@ -255,7 +311,10 @@ func _ramp_with_guard(capacity_w: float, dip_at_s: float = -1.0, dip_s: float = 
 		var c := g.take_command()
 		if c >= 0:
 			sent = float(c)
-		var dipping := dip_at_s >= 0.0 and t >= dip_at_s and t < dip_at_s + dip_s
+		var dipping := false
+		for d: Array in dips:
+			if t >= float(d[0]) and t < float(d[0]) + float(d[1]):
+				dipping = true
 		if sent > capacity_w or dipping:
 			if over_at < 0.0 and sent > capacity_w:
 				over_at = t
@@ -291,12 +350,48 @@ func test_brief_cadence_dip_does_not_end_ramp_test() -> void:
 	# a test biegnie dalej (kończy się dopiero przy prawdziwym limicie).
 	var plan := CampaignCatalog.ramp_test_plan()
 	var dip_at := plan.steps[0].duration_s + 90.0
-	var r := _ramp_with_guard(360.0, dip_at, 4.0)
+	var r := _ramp_with_guard(360.0, [[dip_at, 4.0]])
 	var ended: float = r[0]
 	var over: float = r[1]
 	var ramp: RampTest = r[2]
 	assert_true(ramp.erg_reliefs >= 1, "zachwianie dało ulgę")
 	assert_true(ended > over and over > dip_at + 30.0, "zachwianie nie kończy testu (koniec %.0f s, limit %.0f s, zachwianie %.0f s)" % [ended, over, dip_at])
+
+
+func test_two_brief_dips_far_from_limit_do_not_end_ramp_test() -> void:
+	# Kolarz dużo mocniejszy od planu: dwa zachwiania (picie, wstanie z siodła) na stopniach 2 i 5.
+	var plan := CampaignCatalog.ramp_test_plan()
+	var step_start := func(n: int) -> float:
+		var s := 0.0
+		for k in n:
+			s += plan.steps[k].duration_s
+		return s
+	var dip2: float = step_start.call(2) + 20.0
+	var dip5: float = step_start.call(5) + 20.0
+	var r := _ramp_with_guard(400.0, [[dip2, 4.0], [dip5, 4.0]])
+	var ended: float = r[0]
+	var over: float = r[1]
+	var ramp: RampTest = r[2]
+	assert_true(ramp.erg_reliefs >= 2, "oba zachwiania dały ulgę: %d" % ramp.erg_reliefs)
+	assert_true(ended > over and over > dip5 + 60.0, "test kończy dopiero prawdziwy limit (koniec %.0f s, limit %.0f s)" % [ended, over])
+	assert_true(ramp.result_ftp_w > 0.0, "wynik ważny")
+
+
+func test_ramp_test_strikes_reset_after_clean_minute() -> void:
+	var plan := CampaignCatalog.ramp_test_plan()
+	var ramp := RampTest.new(plan, 250.0)
+	var metrics := TrainingMetrics.new(250.0)
+	var t := plan.steps[0].duration_s + 1.0
+	assert_false(ramp.step(0.1, t, plan.target_watts_at(t, 250.0), metrics))
+	ramp.note_erg_relief(1)
+	for i in roundi(RampTest.CLEAN_RESET_S / 0.1) + 5:
+		t += 0.1
+		assert_false(ramp.step(0.1, t, plan.target_watts_at(t, 250.0), metrics))
+	ramp.note_erg_relief(2)
+	assert_eq(ramp.erg_strikes, 1, "minuta czystej jazdy w celu kasuje poprzednie zachwianie")
+	assert_false(ramp.step(0.1, t + 0.1, plan.target_watts_at(t + 0.1, 250.0), metrics), "test biegnie dalej")
+	ramp.note_erg_relief(3)
+	assert_true(ramp.step(0.1, t + 0.2, plan.target_watts_at(t + 0.2, 250.0), metrics), "dwie spirale tuż po sobie = koniec")
 
 
 func test_ramp_test_counts_reliefs_only_on_steps() -> void:

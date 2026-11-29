@@ -16,10 +16,12 @@ const FAIL_S := 8.0
 const MIN_STEPS := 4
 const FTP_FACTOR := 0.75
 const COOLDOWN_S := 180.0
-## Straż ERG (ErgGuard) może raz na teście zdjąć opór po chwilowym zachwianiu kadencji –
-## test biegnie dalej. Kolejna spirala na stopniach = nogi powiedziały dość, test się kończy
-## (inaczej ulga za ulgą ciągnęłaby test minutami ponad realny limit).
+## Straż ERG (ErgGuard) może zdjąć opór po chwilowym zachwianiu kadencji – test biegnie dalej.
+## Druga spirala w krótkim odstępie (bez CLEAN_RESET_S czystej jazdy w celu pomiędzy) =
+## nogi powiedziały dość, test się kończy (inaczej ulga za ulgą ciągnęłaby test minutami ponad
+## realny limit). Pojedyncze zachwiania daleko od limitu (picie, wstanie z siodła) nie kończą testu.
 const FREE_ERG_RELIEFS := 1
+const CLEAN_RESET_S := 60.0
 
 var plan: WorkoutPlan
 var ftp_w := 200.0
@@ -31,11 +33,14 @@ var result_ftp_w := 0.0
 
 ## Ile razy straż ERG zdejmowała opór na stopniach testu.
 var erg_reliefs := 0
+## Ulgi od ostatniej minuty czystej jazdy w celu (to one decydują o „pęknięciu”).
+var erg_strikes := 0
 
 var _below_s := 0.0
 var _last_index := 0
 var _last_relief_episode := -1
 var _cracked := false
+var _clean_s := 0.0
 
 
 func _init(p_plan: WorkoutPlan, p_ftp_w: float) -> void:
@@ -64,6 +69,10 @@ func step(delta: float, t: float, power_w: float, metrics: TrainingMetrics, hold
 	var target := plan.target_watts_at(t, ftp_w)
 	if power_w >= target * FAIL_RATIO:
 		_below_s = 0.0
+		if not hold:
+			_clean_s += delta
+			if _clean_s >= CLEAN_RESET_S:
+				erg_strikes = 0
 	elif not hold:
 		_below_s += delta
 	if _below_s >= FAIL_S or _cracked:
@@ -79,7 +88,11 @@ func note_erg_relief(episode: int) -> void:
 		return
 	_last_relief_episode = episode
 	erg_reliefs += 1
-	if erg_reliefs > FREE_ERG_RELIEFS:
+	if _clean_s >= CLEAN_RESET_S:
+		erg_strikes = 0
+	erg_strikes += 1
+	_clean_s = 0.0
+	if erg_strikes > FREE_ERG_RELIEFS:
 		_cracked = true
 
 
