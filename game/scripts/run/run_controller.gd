@@ -469,7 +469,8 @@ func _setup_campaign() -> void:
 				_say("fortress_round" if finale else "boss_round", 2))
 			boss.round_ended.connect(func(_index: int) -> void:
 				if not boss.defeated:
-					_say("boss_rest", 1))
+					# W finale twierdza stoi w miejscu – nie „odjeżdża” jak machina.
+					_say("fortress_rest" if finale else "boss_rest", 1))
 			boss.destroyed.connect(func() -> void:
 				var at := Vector3(boss.boss.x, 0.0, -(boss.boss.d - sim.vehicle.distance_m))
 				for k: float in [-3.0, 0.0, 3.0]:

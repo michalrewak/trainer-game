@@ -235,6 +235,10 @@ const LINES := {
 		[SLAVE, "Mur się pali! Jeszcze, jeszcze!"],
 		[BARON, "Kręcić szybciej, chudzielce! Wieże mają strzelać!"],
 	],
+	"fortress_rest": [
+		[MECH, "Oddychaj. Mury dymią, ale stoją. Zbierz siły na następny szturm."],
+		[BARON, "Łatać mury, chudzielce! Zaraz znów podjedzie!"],
+	],
 	"fortress_burning": [
 		[BARON, "Moja wieża! Gasić, chudzielce, GASIĆ!"],
 		[SLAVE, "Komin runął! Dozorcy uciekają z murów!"],

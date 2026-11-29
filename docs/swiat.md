@@ -271,7 +271,7 @@ Kampania to czterotygodniowy blok treningowy opowiedziany jako pościg za Barone
 - **Przełęcz Popiołu**: pościg za karawaną Barona przez góry, na szczytach burze iskrowe.
   Słodki punkt 3×10, „wspinaczki” 4×6 i 4×8 na progu, krótkie podjazdy 6×3 na 112%, nad-i-pod
   3×9 (2 min 95% / 1 min 105%), dni wytrzymałości i lżejszy tydzień 4. Bossowie: Taran Popiołu
-  (3×12 na 95%) i Szczyt Iskier (2×20 na 92%). Niska kadencja na podjazdach to tylko wskazówka
+  (3×12 na 95%) i finał Szczyt Iskier (2×20 na 92%) – szturm na twierdzę Barona na szczycie. Niska kadencja na podjazdach to tylko wskazówka
   w opisie sesji – kadencja nie jest mechaniką. Sesje jadą zwykłą trasą (nie wymagają terenu
   do odblokowania), żeby trening był zawsze dostępny.
 - Każda sesja ma wariant pełny (35–72 min) i krótki (26–40 min): te same intensywności
@@ -301,6 +301,14 @@ nadpalona za osadą. Plan, ERG i metryki są takie jak w zwykłej walce z bossem
 ciężkie interwały nie mają burzy piaskowej (mury i dym mają być widoczne). Droga do twierdzy
 biegnie po łagodnej równinie (wzniesienia ×0,15, najwyżej ok. 1%), a w szturmie twierdza
 staje 120 m przed pojazdem – na długich podjazdach korona murów chowała się za paskiem HUD.
+
+Spójność finałów (2026-11-30): we wszystkich czterech kampaniach finałem jest ta sama scena –
+twierdza Barona. Tytuł sesji zostaje (Brama Twierdzy, Twierdza Barona, Kuźnia w ogniu,
+Szczyt Iskier – miejsce i trening), ale pasek bossa i przycisk w garażu mówią „Twierdza
+Barona” (CampaignCatalog.FORTRESS_NAME), opisy sesji mówią o szturmie na twierdzę, a kwestie
+postaci w przerwach między szturmami mówią o murach (fortress_rest), nie o odjeżdżającej
+machinie. Szczyt Iskier nie obiecuje już burzy iskrowej ani Tarana: burza w finale zgasiłaby
+mury i pożary (mrok, gęsty pył), więc zostaje wyłączona, a „iskry” to iskry z kominów kuźni.
 
 ### 5a. Ekonomia: płaci względny wysiłek
 
