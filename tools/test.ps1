@@ -2,8 +2,8 @@
   Testy gry bez sprzętu (Windows PowerShell):
     powershell -ExecutionPolicy Bypass -File tools\test.ps1
   Kroki: import projektu, kompilacja wszystkich skryptów i scen, testy jednostkowe,
-  test dymny (pełna wyprawa autopilotem, przyspieszona, z zapisem do user://smoke.json;
-  ustawienia w user://smoke_settings.json – prawdziwe settings.json zostaje nietknięte).
+  test dymny (pełna wyprawa autopilotem, przyspieszona, z zapisem do user://smoke_<kopia>.json;
+  ustawienia w user://smoke_settings_<kopia>.json – prawdziwe settings.json zostaje nietknięte).
   Godot: zmienna GODOT, albo .tools\godot-*\*_console.exe (tools\get-godot.ps1), albo PATH.
 #>
 # "Continue": Godot pisze ostrzeżenia na stderr, a w PowerShell 5.1 przy "Stop" każda taka
@@ -24,6 +24,9 @@ function Find-Godot {
 }
 
 $godot = Find-Godot
+# Zapisy testów dymnych z nazwą kopii repo: kilka kopii (worktree) może testować naraz,
+# a katalog user:// jest wspólny dla wszystkich.
+$tag = (Split-Path -Leaf $root) -replace "[^A-Za-z0-9_-]", "_"
 Write-Host "Godot: $godot"
 $failed = @()
 
@@ -41,10 +44,10 @@ function Step($title, [string[]]$godotArgs, [string]$expect = "") {
 Step "Import projektu" @("--headless", "--path", $game, "--import")
 Step "Kompilacja skryptów i scen" @("--headless", "--path", $game, "--script", "res://tests/check_scripts.gd")
 Step "Testy jednostkowe" @("--headless", "--path", $game, "--script", "res://tests/run_tests.gd")
-Step "Test dymny (wyprawa autopilotem)" @("--headless", "--path", $game, "--", "--autostart", "--autopilot", "--minutes=0.5", "--time-scale=10", "--quit-on-finish", "--save=user://smoke.json", "--settings=user://smoke_settings.json")
-Step "Test dymny (konwój)" @("--headless", "--path", $game, "--", "--autostart", "--autopilot", "--convoy-test", "--minutes=3", "--time-scale=10", "--quit-on-finish", "--save=user://smoke.json", "--settings=user://smoke_settings.json")
+Step "Test dymny (wyprawa autopilotem)" @("--headless", "--path", $game, "--", "--autostart", "--autopilot", "--minutes=0.5", "--time-scale=10", "--quit-on-finish", "--save=user://smoke_$tag.json", "--settings=user://smoke_settings_$tag.json")
+Step "Test dymny (konwój)" @("--headless", "--path", $game, "--", "--autostart", "--autopilot", "--convoy-test", "--minutes=3", "--time-scale=10", "--quit-on-finish", "--save=user://smoke_$tag.json", "--settings=user://smoke_settings_$tag.json")
 # Plan 20 min z interwałami: starcia mają się odbyć (konwoje przejęte jazdą w widełkach planu).
-Step "Test dymny (plan ze starciami)" @("--headless", "--path", $game, "--", "--autostart", "--autopilot", "--plan=res://plans/szybki_test_20min.json", "--time-scale=20", "--quit-on-finish", "--save=user://smoke_starcia.json", "--settings=user://smoke_settings.json") "Starcia z planu: [1-9]\d* z [1-9]\d* \(konwoje [^:]*: [1-9]"
+Step "Test dymny (plan ze starciami)" @("--headless", "--path", $game, "--", "--autostart", "--autopilot", "--plan=res://plans/szybki_test_20min.json", "--time-scale=20", "--quit-on-finish", "--save=user://smoke_starcia_$tag.json", "--settings=user://smoke_settings_$tag.json") "Starcia z planu: [1-9]\d* z [1-9]\d* \(konwoje [^:]*: [1-9]"
 
 Write-Host ""
 if ($failed.Count -gt 0) {
