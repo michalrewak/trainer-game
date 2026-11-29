@@ -13,11 +13,23 @@ Pełny opis założeń: [CLAUDE.md](CLAUDE.md).
    powershell -ExecutionPolicy Bypass -File tools/get-godot.ps1
    ```
 
-2. Start gry (pełny ekran):
+2. Start gry jednym poleceniem (pełny ekran):
 
-   ```bash
-   .tools/godot-4.7.2/Godot_v4.7.2-stable_win64.exe --path game
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File tools\start.ps1            # gra z padem
+   powershell -ExecutionPolicy Bypass -File tools\start.ps1 -Trainer   # Elite Suito: mostek + gra
+   powershell -ExecutionPolicy Bypass -File tools\start.ps1 -Sim       # mostek-symulator + gra (bez sprzętu)
    ```
+
+   Z `-Trainer` / `-Sim` skrypt sprawdza środowisko mostka (`bridge\.venv` albo przenośny Python
+   z `.tools\python-3.12` z zależnościami – jeśli go brak, każe raz uruchomić `bridge\setup.ps1`;
+   sam niczego nie pobiera), wybiera wolny port (8765, gdy zajęty – 8766, potem 8767), otwiera
+   mostek w osobnym oknie, czeka do 20 s, aż port nasłuchuje, uruchamia grę z
+   `--trainer --bridge-port=<port>`, a po zamknięciu gry zatrzymuje mostek.
+   `-DryRun` tylko wypisuje, co by uruchomił; `-GodotArgs "--hud-scale=1.2 --fps=30"` dopisuje
+   opcje gry (po `--`, rozdzielone spacjami); `-Ports "8766,8767"` zmienia kolejność portów.
+
+   Bez skryptu: `.tools/godot-4.7.2/Godot_v4.7.2-stable_win64.exe --path game`.
 
    Na telewizorze podłączonym przez HDMI: `--screen 1` (numer ekranu) albo w grze **F10**
    (przenosi okno na kolejny ekran i zapamiętuje wybór). **F11** / **Alt+Enter** – pełny ekran.
@@ -211,8 +223,12 @@ Szczegóły: [bridge/README.md](bridge/README.md).
    Po zakończeniu wyprawy gra wyłącza ERG (przy zamknięciu okna – próbuje przed wyjściem).
    Przy trenażerze RT też strzela.
 
-Port: domyślnie 8765. Na tym komputerze **8765 zajmuje inny program** (CutLoop). Uruchom
-wtedy mostek z `--port 8766`, a grę z `-- --bridge-port=8766`; gra zapamięta port.
+Najprościej: `powershell -ExecutionPolicy Bypass -File tools\start.ps1 -Trainer` (albo `-Sim`) –
+uruchamia mostek i grę na tym samym wolnym porcie i zatrzymuje mostek po zamknięciu gry.
+
+Port: domyślnie 8765. Na tym komputerze **8765 zajmuje inny program** (CutLoop). `start.ps1`
+sam wybierze wtedy 8766; przy ręcznym starcie uruchom mostek z `--port 8766`, a grę z
+`-- --bridge-port=8766`; gra zapamięta port.
 
 ## Opcje uruchomienia (po `--`)
 
