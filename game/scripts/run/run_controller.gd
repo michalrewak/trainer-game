@@ -687,9 +687,11 @@ func _setup_convoys() -> void:
 			_say("pace_fast" if fast else "pace_slow", 1))
 	c.pace_changed.connect(func(fast: bool) -> void:
 		if c.planned:
-			# Tempo konwoju = nowy krok planu: popup mówi, w jakie widełki wejść.
+			# Tempo konwoju = nowy krok planu: popup mówi, w jakie widełki wejść. W trybie
+			# kompaktowym widełki są już na desce rozdzielczej – sam okrzyk.
 			var band := TargetBand.range_text(c.plan_target_w, c.plan_tol, c.plan_tol)
-			hud.show_popup(("KONWÓJ GNA – %s" if fast else "KONWÓJ HAMUJE – %s") % band, Palette.UI_ACCENT if fast else Palette.UI_SCRAP, 1.8)
+			var pace := ("KONWÓJ GNA!" if fast else "KONWÓJ HAMUJE!") if hud.is_compact() else ("KONWÓJ GNA – %s" if fast else "KONWÓJ HAMUJE – %s") % band
+			hud.show_popup(pace, Palette.UI_ACCENT if fast else Palette.UI_SCRAP, 1.8)
 		elif fast:
 			hud.show_popup("KONWÓJ UCIEKA – DOCIŚNIJ!", Palette.UI_ACCENT, 1.8)
 		else:
@@ -1145,7 +1147,7 @@ func _on_challenge_started(c: Dictionary) -> void:
 		_set_erg(sim.challenges.target_w())
 	if int(c.get("kind", -1)) == ChallengeDirector.Kind.ESCAPE:
 		weather.set_storm(0.8)
-	hud.show_message("%s: START!" % str(c["name"]), 1.5)
+	hud.show_message("%s: START!" % str(c["name"]), 1.5, HudMessageQueue.Priority.IMPORTANT)
 
 
 func _on_challenge_finished(c: Dictionary, success: bool) -> void:
@@ -1223,7 +1225,7 @@ func _setup_combat() -> void:
 
 func _on_raider_warning(r: RaiderModel) -> void:
 	sfx.play("warn")
-	hud.show_message("ATAK Z %s!" % ("LEWEJ" if r.side < 0 else "PRAWEJ"), 1.2)
+	hud.show_message("ATAK Z %s!" % ("LEWEJ" if r.side < 0 else "PRAWEJ"), 1.2, HudMessageQueue.Priority.IMPORTANT)
 
 
 func _on_ram_resolved(_r: RaiderModel, outcome: int, lost: int) -> void:

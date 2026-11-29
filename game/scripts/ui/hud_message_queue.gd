@@ -6,6 +6,7 @@ extends RefCounted
 ##   albo czekającym (licznik „×2”, dłuższy czas);
 ## - gdy czeka komunikat co najmniej tak ważny, bieżący ustępuje po minimalnym czasie
 ##   pokazu (mniej ważny czeka do końca bieżącego);
+## - przerwany przez ważniejszy wraca do kolejki z resztą czasu;
 ## - drobne (MINOR) są krótkie i przepadają, jeśli czekają za długo – ważne nigdy.
 
 enum Priority { MINOR, NORMAL, IMPORTANT }
@@ -18,6 +19,8 @@ var min_show_s: Array[float] = [0.5, 1.0, 1.6]
 var minor_stale_s := 2.0
 ## Ważniejszy komunikat przerywa bieżący po tylu sekundach.
 var preempt_s := 0.35
+## Przerwany komunikat wraca do kolejki, jeśli zostało mu co najmniej tyle sekund.
+var resume_min_s := 0.8
 ## Długość wygaszania na końcu [s].
 var fade_s := 0.5
 
@@ -44,9 +47,16 @@ func push(text: String, color: Color = Color.WHITE, seconds: float = 1.6, priori
 	if current.is_empty():
 		current = e
 		return
+	_insert(e, false)
+
+
+## Wstawia do kolejki według ważności: za równymi (nowy) albo przed nimi (wznowiony).
+func _insert(e: Dictionary, ahead_of_equal: bool) -> void:
+	var priority := int(e["priority"])
 	var at := waiting.size()
 	for i in waiting.size():
-		if priority > int(waiting[i]["priority"]):
+		var p := int(waiting[i]["priority"])
+		if priority > p or (ahead_of_equal and priority == p):
 			at = i
 			break
 	waiting.insert(at, e)
@@ -70,7 +80,14 @@ func tick(delta: float) -> void:
 		if int(waiting[0]["priority"]) > int(current["priority"]):
 			need = minf(need, preempt_s)
 		if float(current["shown"]) >= need:
+			var back := current
+			var preempted := int(waiting[0]["priority"]) > int(back["priority"])
 			_next()
+			# Przerwany przez ważniejszy (np. „ATAK Z LEWEJ!”) nie przepada: wraca na
+			# początek swojej grupy ważności z resztą czasu, jeśli coś jeszcze zostało.
+			if preempted and float(back["left"]) >= resume_min_s:
+				back["age"] = 0.0
+				_insert(back, true)
 			return
 	if float(current["left"]) <= 0.0:
 		_next()
