@@ -1,9 +1,11 @@
 ﻿<#
   Testy gry bez sprzętu (Windows PowerShell):
     powershell -ExecutionPolicy Bypass -File tools\test.ps1
-  Kroki: import projektu, kompilacja wszystkich skryptów i scen, testy jednostkowe,
-  test dymny (pełna wyprawa autopilotem, przyspieszona, z zapisem do user://smoke_<kopia>.json;
-  ustawienia w user://smoke_settings_<kopia>.json – prawdziwe settings.json zostaje nietknięte).
+  Kroki: import projektu, kompilacja wszystkich skryptów i scen, testy jednostkowe, test
+  sterowania (zdarzenia pada wstrzyknięte do garażu i wyprawy, tests/input_drive.gd, zapis
+  w user://test_input_<kopia>.json), test dymny (pełna wyprawa autopilotem, przyspieszona,
+  z zapisem do user://smoke_<kopia>.json; ustawienia w user://smoke_settings_<kopia>.json –
+  prawdziwe settings.json zostaje nietknięte).
   Godot: zmienna GODOT, albo .tools\godot-*\*_console.exe (tools\get-godot.ps1), albo PATH.
 #>
 # "Continue": Godot pisze ostrzeżenia na stderr, a w PowerShell 5.1 przy "Stop" każda taka
@@ -44,6 +46,8 @@ function Step($title, [string[]]$godotArgs, [string]$expect = "") {
 Step "Import projektu" @("--headless", "--path", $game, "--import")
 Step "Kompilacja skryptów i scen" @("--headless", "--path", $game, "--script", "res://tests/check_scripts.gd")
 Step "Testy jednostkowe" @("--headless", "--path", $game, "--script", "res://tests/run_tests.gd")
+# Pad -> pojazd: wstrzyknięte zdarzenia pada i klawiatury w prawdziwym garażu i wyprawie.
+Step "Test sterowania (pad i klawiatura)" @("--headless", "--path", $game, "--script", "res://tests/input_drive.gd", "--", "--save=user://test_input_$tag.json", "--settings=user://test_input_settings_$tag.json") "Sterowanie: \d+ ok, 0 b"
 Step "Test dymny (wyprawa autopilotem)" @("--headless", "--path", $game, "--", "--autostart", "--autopilot", "--minutes=0.5", "--time-scale=10", "--quit-on-finish", "--save=user://smoke_$tag.json", "--settings=user://smoke_settings_$tag.json")
 Step "Test dymny (konwój)" @("--headless", "--path", $game, "--", "--autostart", "--autopilot", "--convoy-test", "--minutes=3", "--time-scale=10", "--quit-on-finish", "--save=user://smoke_$tag.json", "--settings=user://smoke_settings_$tag.json")
 # Plan 20 min z interwałami: starcia mają się odbyć (konwoje przejęte jazdą w widełkach planu).

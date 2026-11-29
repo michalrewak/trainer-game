@@ -40,6 +40,7 @@ var _turntable: Node3D
 var _preview_cam: Camera3D
 var _terrain_index := 0
 var _duration_index := 0
+var _pad_test: PadTest
 
 const WEEK_BAR_PX := 420.0
 
@@ -50,10 +51,41 @@ func _ready() -> void:
 	_duration_index = _closest_duration(App.selected_minutes)
 	_build()
 	_refresh()
+	if App.options.pad_test:
+		open_pad_test()
 	if App.options.screenshot_dir != "" and not App.options.autostart and not App.is_headless():
 		await get_tree().create_timer(1.2).timeout
-		await Screenshot.capture(self, App.options.screenshot_dir + "/garage.png")
+		await Screenshot.capture(self, App.options.screenshot_dir + ("/pad_test.png" if App.options.pad_test else "/garage.png"))
 		get_tree().quit()
+
+
+## Select na padzie albo F2 otwiera „Test pada” (bez dokładania przycisku do ciasnego garażu).
+func _unhandled_input(event: InputEvent) -> void:
+	if pad_test_open():
+		return
+	var back := event is InputEventJoypadButton and event.is_pressed() and (event as InputEventJoypadButton).button_index == JOY_BUTTON_BACK
+	var f2 := event is InputEventKey and event.is_pressed() and not event.is_echo() and (event as InputEventKey).physical_keycode == KEY_F2
+	if back or f2:
+		get_viewport().set_input_as_handled()
+		open_pad_test()
+
+
+func pad_test_open() -> bool:
+	return _pad_test != null and is_instance_valid(_pad_test) and not _pad_test.is_queued_for_deletion()
+
+
+func open_pad_test() -> PadTest:
+	if pad_test_open():
+		return _pad_test
+	var focused := get_viewport().gui_get_focus_owner()
+	_pad_test = PadTest.new()
+	_pad_test.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_pad_test.closed.connect(func() -> void:
+		if is_instance_valid(focused) and focused.is_inside_tree():
+			focused.grab_focus.call_deferred())
+	add_child(_pad_test)
+	_pad_test.grab_focus()
+	return _pad_test
 
 
 func _process(delta: float) -> void:
@@ -217,7 +249,10 @@ func _build() -> void:
 	quit.pressed.connect(func() -> void: App.quit_game())
 	go_row.add_child(quit)
 	col.add_child(go_row)
-	col.add_child(UiStyle.caption("Pad: krzyżak – wybór, A – zatwierdź   ·   Klawiatura: strzałki, Enter   ·   F11 pełny ekran", 20))
+	var hint := UiStyle.caption("Krzyżak/strzałki – wybór, A/Enter – zatwierdź   ·   Select/F2 – test pada   ·   F11 pełny ekran", 20)
+	# Podpowiedź nie może poszerzać kolumny (garaż jest ciasny) – najwyżej się przytnie.
+	hint.clip_text = true
+	col.add_child(hint)
 	(func() -> void:
 		if _go_button.is_inside_tree():
 			_go_button.grab_focus()).call_deferred()

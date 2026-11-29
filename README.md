@@ -37,11 +37,31 @@ Pełny opis założeń: [CLAUDE.md](CLAUDE.md).
 | Strzał | **LT** – strzela zawsze: we wroga w celowniku, a bez niego tam, gdzie wskazuje gałka (bez wychylenia prosto) | F |
 | Dopalacz (wtrysk czystego paliwa) | **RB** albo **X** | B |
 | Pauza / menu wyprawy | **Start** | Esc / P |
-| Podgląd wejść pada | **Back / Select** | F3 |
+| Podgląd wejść pada (w jeździe) | **Back / Select** | F3 |
+| Test pada (w garażu) | **Back / Select** | F2 |
 | Menu | krzyżak/gałka + **A**, **B** wstecz | strzałki + Enter, Esc |
 
 RT steruje mocą tylko w symulacji. Gdy moc będzie pochodzić z trenażera (etap 5), RT też
 będzie strzelał.
+
+### Sprawdź pad przed pierwszą jazdą
+
+W garażu wciśnij **Select** na padzie (albo **F2** na klawiaturze): otwiera się ekran
+**TEST PADA**. Na żywo widać nazwę i GUID pada, obie gałki, oba triggery (paski 0–100%,
+przy RT także waty), przyciski i krzyżak – przy każdym akcję, którą obsługuje w grze
+(opisy biorą się z mapy wejść, więc zawsze zgadzają się z `project.godot`). Zamykasz go
+**B** albo **Esc**. Kolejno:
+
+1. Nazwa pada u góry i dopisek „rozpoznany (SDL)”. „NIE WYKRYTO PADA” = pad niesparowany
+   albo wyłączony; „NIEROZPOZNANY” = osie mogą być pomieszane (moc wtedy krzyżakiem ↑↓).
+2. **RT** wciśnij powoli do oporu: pasek rośnie płynnie do 100% i ~350 W. Same skoki 0/100%
+   to cyfrowy trigger (tryb Switch – ekran ostrzeże: przełącz na DS4, Home+B). Ostrzeżenie „dochodzi tylko
+   do N%” znaczy, że pełnej mocy z pada nie osiągniesz.
+3. Puść RT i LT, zostaw gałki: paski wracają do 0%, kropki do środka. Inaczej po 1,5 s pojawi
+   się ostrzeżenie o spoczynku poza zerem (trigger dodawałby mocy, gałka znosiłaby pojazd).
+4. Wciśnij po kolei A, B, X, Y, LB, RB, Start i krzyżak – każdy zapala swoją lampkę.
+
+Ekran od razu po starcie gry: `--pad-test` (np. do zrzutu ekranu).
 
 ### Pady GameSir po Bluetooth
 
@@ -238,7 +258,7 @@ działają też na starcia w treningu), `--mute`,
 `--plan=res://plans/kanion_4x4.json`, `--time=cycle|day|dusk|night|storm`,
 `--render-scale=0.5` (skala obrazu 3D: 0.25–1 albo 25–100; HUD ostry; nie zapamiętywana),
 `--fps=30` (limit klatek 15–240; domyślnie z garażu, 60; nie zapamiętywany),
-`--bridge-port=8766`.
+`--bridge-port=8766`, `--pad-test` (garaż z otwartym ekranem „Test pada”).
 Szczegóły: `game/scripts/app/launch_options.gd`.
 
 ## Testy (bez sprzętu)
@@ -248,7 +268,9 @@ powershell -ExecutionPolicy Bypass -File tools/test.ps1
 ```
 
 Skrypt importuje projekt, kompiluje wszystkie skrypty i sceny, uruchamia testy jednostkowe
-(model mocy, pojazd, pasy, trasa, walka, napady, konwoje, układ napędowy, progresja, zapis)
+(model mocy, pojazd, pasy, trasa, walka, napady, konwoje, układ napędowy, progresja, zapis),
+test sterowania (`tests/input_drive.gd`: zdarzenia pada i klawiatury wstrzyknięte do prawdziwego
+garażu i wyprawy – RT, tempomat, gałki, krzyżak, LT, RB, Start, test pada)
 i trzy testy dymne: pełną wyprawę autopilotem, wyprawę z konwojem oraz plan 20 min ze
 starciami (krok sprawdza w logu, że konwoje z planu zostały przejęte), przyspieszone,
 z zapisem wyniku. Podgląd gadających głów: `--script res://tests/show_busts.gd -- plik.png`
@@ -298,6 +320,7 @@ ERG/nachylenie). Źródło trenażera z etapu 5 wpina się w `PowerSourceFactory
 
 ## Co sprawdzić na padzie
 
+0. W garażu **Select**: ekran „Test pada” (patrz „Sprawdź pad przed pierwszą jazdą”).
 1. Ekran garażu: krzyżak przesuwa wybór, A zatwierdza. WYRUSZ! startuje wyprawę.
 2. **Back** w trakcie jazdy: podgląd wejść. Sprawdź nazwę pada i czy „RT (oś 5)” płynnie
    rośnie od 0.00 do 1.00 przy powolnym wciskaniu. Same 0/1 oznaczają cyfrowy trigger
