@@ -221,15 +221,15 @@ func _ride(delta: float) -> void:
 	if autopilot != null and sim.convoys.is_active() and not sim.convoys.planned:
 		_set_erg(autopilot.convoy_power_w(sim, App.ftp_w()))
 	var p := power.get_power_watts()
-	sim.combat.target_power_w = _current_target_w()
-	var tols := band_tolerances(sim, workout != null, workout.target_w(sim.expedition.elapsed_s) if workout != null else 0.0)
-	sim.combat.target_low_tol = tols.x
-	sim.combat.target_high_tol = tols.y
+	sync_combat_target(sim, workout, _current_target_w())
 	sim.step(delta, p)
 	if workout != null:
 		_tick_workout(delta, p)
 	else:
 		_send_terrain_grade()
+	# Po kroku symulacji czas wyprawy poszedł dalej (np. przez granicę stopnia rampy) – deska
+	# rozdzielcza ma pokazać cel tego samego kroku co panel planu, nie poprzedniego.
+	sync_combat_target(sim, workout, _current_target_w())
 	erg_guard.update(delta, power.get_cadence(), p)
 	_flush_erg()
 	power.set_erg_relief(erg_guard.is_relieving())
@@ -308,6 +308,23 @@ func _update_views(delta: float, power_w: float) -> void:
 	camera.follow(sim.lanes.x_m, sim.vehicle.speed_mps, delta)
 	hud.update_from(sim, power, delta)
 	hud.update_combat(sim.combat, power_w, sim.lanes.x_m, delta)
+
+
+## Cel i widełki deski rozdzielczej (CombatModel) w chwili s.expedition.elapsed_s. W treningu
+## to zawsze cel bieżącego kroku planu (jak w panelu planu) – nigdy płynnie zmieniany cel ERG
+## straży, bo ten idzie tylko do trenażera. fallback_w: cel bez planu albo krok bez celu mocy.
+static func sync_combat_target(s: RunSimulation, w: WorkoutRunner, fallback_w: float) -> void:
+	var plan_w := w.target_w(s.expedition.elapsed_s) if w != null else 0.0
+	s.combat.target_power_w = plan_w if plan_w > 0.0 else fallback_w
+	if plan_w > 0.0:
+		# Te same widełki co panel planu (Vector2 to float32: 0,05 -> 0,0500000007 i 237,5 W
+		# zaokrąglało się na desce do 237 zamiast 238).
+		s.combat.target_low_tol = w.tol
+		s.combat.target_high_tol = w.tol
+		return
+	var tols := band_tolerances(s, w != null, plan_w)
+	s.combat.target_low_tol = snappedf(tols.x, 0.0001)
+	s.combat.target_high_tol = snappedf(tols.y, 0.0001)
 
 
 ## Widełki celu (dolna, górna tolerancja) w tej klatce. Krok planu bez celu (jazda swobodna)
