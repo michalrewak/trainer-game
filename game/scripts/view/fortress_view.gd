@@ -28,7 +28,8 @@ const COLLAPSE_FROM := 0.15
 const HORIZON_START_M := 150.0
 const HORIZON_END_M := 125.0
 ## W natarciu (szturm) twierdza podjeżdża tak blisko: mury i pożary pod paskiem HUD bossa.
-const ASSAULT_M := 100.0
+## Na płaskim korona ma wtedy FIT_ELEV_DEG nad kamerą (przy 100 m chowała się za paskiem).
+const ASSAULT_M := 120.0
 ## Z taką prędkością [m/s] twierdza podchodzi przy szturmie i cofa się po nim.
 const APPROACH_MPS := 6.0
 ## Dopasowanie do wzniesień (fit_distance): korona murów z płomieniami, położenie kamery
@@ -39,6 +40,10 @@ const CAM_HEIGHT_M := 8.5
 const CAM_BACK_M := 9.5
 const FIT_ELEV_DEG := 2.0
 const FIT_MIN_M := 75.0
+## Wzniesienia w sesji finałowej (mnożnik CourseProfile.amplitude): droga do twierdzy biegnie
+## po łagodnej równinie przed murami. Na długim podjeździe 3% korona twierdzy wjeżdżała
+## w górną krawędź ekranu i za pasek HUD bossa – żadna odległość tego nie ratowała.
+const HILL_AMPLITUDE := 0.15
 ## Przypięta do świata (przed osadą albo za nią): skok celu wygasa z tą stałą czasu,
 ## ale nie szybciej niż MAX_SHIFT_MPS.
 const SETTLE_S := 3.0
@@ -161,8 +166,7 @@ static func fit_distance(course: CourseProfile, track_d: float, r: float) -> flo
 	var best_elev := INF
 	var d := r
 	while d >= FIT_MIN_M - 0.01:
-		var oy := course.visual_offset(track_d, d).y
-		var elev := rad_to_deg(atan2(oy + WALL_TOP_M - CAM_HEIGHT_M, d + CAM_BACK_M))
+		var elev := crown_elev_deg(course, track_d, d)
 		if elev <= FIT_ELEV_DEG:
 			return d
 		if elev < best_elev - 0.05:
@@ -170,6 +174,12 @@ static func fit_distance(course: CourseProfile, track_d: float, r: float) -> flo
 			best = d
 		d -= 5.0
 	return best
+
+
+## Kąt [°] korony murów nad kamerą, gdy twierdza stoi d metrów przed pojazdem.
+static func crown_elev_deg(course: CourseProfile, track_d: float, d: float) -> float:
+	var oy := course.visual_offset(track_d, d).y
+	return rad_to_deg(atan2(oy + WALL_TOP_M - CAM_HEIGHT_M, d + CAM_BACK_M))
 
 
 ## Jeden krok położenia. rel: obecna odległość, moved: ile metrów pojazd przejechał w tym

@@ -441,6 +441,8 @@ func _setup_campaign() -> void:
 	_campaign = App.campaign_session()
 	if _campaign.is_empty():
 		return
+	# Sesje z bossem i Rytuał Progu: bez potyczek z gangiem – tylko boss albo sam test.
+	sim.combat.skirmishes = PlanEncounters.allowed_for_campaign(int(_campaign["kind"]))
 	match int(_campaign["kind"]):
 		CampaignCatalog.Kind.BOSS:
 			var blocks := workout.plan.hard_blocks()
@@ -454,6 +456,9 @@ func _setup_campaign() -> void:
 			if finale:
 				fortress_view = FortressView.new()
 				add_child(fortress_view)
+				# Łagodna równina przed murami: na długich podjazdach twierdza wjeżdżała za HUD.
+				sim.course.amplitude = minf(sim.course.amplitude, FortressView.HILL_AMPLITUDE)
+				RenderingServer.global_shader_parameter_set(&"hill_amp", sim.course.amplitude)
 				fortress_view.burning_started.connect(func() -> void: _say("fortress_burning", 2))
 			boss.round_started.connect(func(index: int) -> void:
 				sfx.play("warn")
@@ -973,7 +978,7 @@ var _record_t := 0.0
 func _setup_engagement() -> void:
 	var pe := sim.plan_encounters
 	sim.contracts.setup(sim.expedition.duration_s / 60.0, App.ftp_w(), App.run_seed(), {
-		"combat": sim.combat.enabled,
+		"combat": sim.combat.enabled, "skirmishes": sim.combat.skirmishes,
 		"convoys": (sim.convoys.enabled and not App.options.convoy_test) or (pe != null and pe.has_kind(PlanEncounters.Kind.CONVOY)),
 		"raids": sim.raids.enabled or (pe != null and pe.has_kind(PlanEncounters.Kind.RAID)), "workout": workout != null,
 	})

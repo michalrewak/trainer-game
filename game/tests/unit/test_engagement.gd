@@ -348,3 +348,12 @@ func test_destroyed_wreck_spills_scrap() -> void:
 		if item.is_scrap() and not item.consumed:
 			spilled += 1
 	assert_eq(spilled, 3, "rozbity taranem wrak sypie trzema kawałkami złomu")
+
+
+## Sesja z bossem nie ma zwykłych potyczek, więc nie ma też zlecenia na wozy gangu.
+func test_no_raider_contract_without_skirmishes() -> void:
+	for seed_value in 30:
+		var board := ContractBoard.new()
+		board.setup(40.0, 200.0, seed_value, {"combat": true, "skirmishes": false, "workout": true})
+		for c in board.contracts:
+			assert_true(int(c["kind"]) != ContractBoard.Kind.RAIDERS, "bez zlecenia na wozy gangu (seed %d)" % seed_value)
