@@ -21,6 +21,21 @@ var _initialized := false
 var _wheel_angle := 0.0
 var _time := 0.0
 
+## Rdzawo-pomarańczowy znak gangu: emisja na tyle słaba, że za dnia wygląda jak farba,
+## a w burzy i w nocy odcina wóz od ciemnej drogi.
+const GANG_STRIPE := Color("ff6a1a")
+const HEADLIGHT := Color("ffe2a8")
+
+
+## Współdzielony materiał pasów gangu (ten sam obiekt dla każdego wozu).
+static func gang_stripe_material() -> ShaderMaterial:
+	return Palette.glow(GANG_STRIPE, 1.4)
+
+
+## Współdzielony materiał reflektorów (świecenie w materiale zamiast światła na pojazd).
+static func headlight_material() -> ShaderMaterial:
+	return Palette.glow(HEADLIGHT, 2.4)
+
 
 func build(variant: int, side: int) -> void:
 	_body = Node3D.new()
@@ -91,13 +106,18 @@ func build(variant: int, side: int) -> void:
 	for lx: float in [-hw * 0.6, hw * 0.6]:
 		_body.add_child(LowPoly.box(Vector3(0.26, 0.14, 0.08), _warn_mat, Vector3(lx, 0.82, front - 0.2)))
 		_body.add_child(LowPoly.box(Vector3(0.22, 0.12, 0.06), _warn_mat, Vector3(lx, 0.8, back + 0.04)))
-	# Czerwona poświata – wróg widoczny w nocy i w burzy.
-	var glow_light := OmniLight3D.new()
-	glow_light.light_color = Color(1.0, 0.2, 0.1)
-	glow_light.light_energy = 1.4
-	glow_light.omni_range = 6.0
-	glow_light.position = Vector3(0, top + 0.4, front * 0.5)
-	add_child(glow_light)
+	# Czytelność w burzy i w nocy bez świateł na pojazd (dawniej OmniLight na każdy wóz):
+	# świecące w materiale reflektory i rdzawo-pomarańczowe pasy gangu. Materiały są
+	# współdzielone przez wszystkie wozy (pamięć podręczna Palette.glow).
+	var head_mat := headlight_material()
+	for lx: float in [-hw * 0.35, hw * 0.35]:
+		_body.add_child(LowPoly.box(Vector3(0.2, 0.16, 0.06), head_mat, Vector3(lx, 1.02, front - 0.14)))
+	var stripe_mat := gang_stripe_material()
+	for s: float in [-1.0, 1.0]:
+		# Od strony gracza pas leży na zewnętrznej ścianie płyty taranującej (inaczej by go zasłoniła).
+		var sx := hw + (0.17 if is_equal_approx(s, -side) else 0.03)
+		_body.add_child(LowPoly.box(Vector3(0.04, 0.1, size.z * 0.8), stripe_mat, Vector3(s * sx, 0.62, 0)))
+	_body.add_child(LowPoly.box(Vector3(size.x * 0.62, 0.03, 0.12), stripe_mat, Vector3(0, top + 0.09, size.z * 0.08)))
 
 	_exclaim = Label3D.new()
 	_exclaim.text = "!"
