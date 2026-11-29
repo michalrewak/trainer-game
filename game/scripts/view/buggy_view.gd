@@ -46,6 +46,9 @@ var _crank_angle := 0.0
 var _prev_speed := 0.0
 var _pitch := 0.0
 var _time := 0.0
+var _head_lamp_mat: ShaderMaterial
+var _tail_lamp_mat: ShaderMaterial
+var _cage_lamp_mat: ShaderMaterial
 
 
 func _ready() -> void:
@@ -88,6 +91,20 @@ func sync(sim: RunSimulation, cadence_rpm: float, power_w: float, delta: float) 
 
 
 ## Dopalacz: płomień z dyszy podczas wtrysku czystego paliwa.
+## Lampy pojazdu: 0 = dzień (ledwo się żarzą), 1 = noc/burza (świecą jasno). Woła WeatherFx.
+func set_lamps(k: float) -> void:
+	if _body == null:
+		_build()
+	k = clampf(k, 0.0, 1.0)
+	Palette.set_glow_energy(_head_lamp_mat, 1.6 + 3.0 * k)
+	Palette.set_glow_energy(_tail_lamp_mat, 0.4 + 3.6 * k)
+	Palette.set_glow_energy(_cage_lamp_mat, 0.3 + 3.0 * k)
+
+
+func lamp_energy() -> float:
+	return float(_tail_lamp_mat.get_shader_parameter("emission_energy")) if _tail_lamp_mat != null else 0.0
+
+
 func set_boost(on: bool) -> void:
 	_boosting = on
 
@@ -278,6 +295,7 @@ func apply_loadout(loadout: Loadout) -> void:
 
 	_rear_m = rear
 	set_loot_wagon(_towing)
+	Palette.mark_actor(self)
 
 
 ## Przyczepa z łupem – doczepiana tylko na czas zadania „dowieź łup” po napadzie.
@@ -313,6 +331,7 @@ func set_loot_wagon(on: bool) -> void:
 		var s := 0.2 + 0.05 * (k % 3)
 		trailer.add_child(LowPoly.mesh_instance(LowPoly.rock_mesh(k + 40, 0.4), Palette.glow(Palette.SCRAP_GLOW, 0.9) if k % 2 == 0 else steel,
 			Vector3(-0.4 + (k % 3) * 0.4, 0.85 + 0.12 * (k % 2), bed_z - 0.1 + (k % 4) * 0.22), Vector3(s, s, s)))
+	Palette.mark_actor(trailer)
 
 ## Długość „ogona” pojazdu za główną osią [m]: trzecia oś i przyczepy. Dla kamer.
 static func tail_length(loadout: Loadout, towing: bool = false) -> float:
@@ -402,8 +421,16 @@ func _build() -> void:
 	_body.add_child(LowPoly.cylinder(0.05, 1.5, rim, Vector3(0, 0.62, -1.85), Vector3(0, 0, PI * 0.5), 6))
 	for k in 4:
 		_body.add_child(LowPoly.cylinder(0.045, 0.35, rim, Vector3(-0.6 + k * 0.4, 0.62, -2.02), Vector3(PI * 0.5, 0, 0), 5))
-	# Reflektory.
-	var lamp := Palette.glow(Color("ffe2a8"), 1.6)
+	# Reflektory (szkło świeci mocniej nocą i w burzy – set_lamps).
+	var lamp := Palette.glow(Color("ffe2a8"), 1.6).duplicate() as ShaderMaterial
+	_head_lamp_mat = lamp
+	# Lampy pozycyjne bez nowych świateł: czerwone z tyłu i bursztynowe na klatce, żeby
+	# pojazd było widać z daleka w mroku. Szkło z reflektorów wraku, zasilane z generatora.
+	_tail_lamp_mat = Palette.glow(Color("ff3a22"), 0.4).duplicate() as ShaderMaterial
+	_cage_lamp_mat = Palette.glow(Color("ffb040"), 0.3).duplicate() as ShaderMaterial
+	for side: float in [-1.0, 1.0]:
+		_body.add_child(LowPoly.box(Vector3(0.16, 0.1, 0.05), _tail_lamp_mat, Vector3(side * 0.62, 0.86, 0.86)))
+		_body.add_child(LowPoly.box(Vector3(0.09, 0.09, 0.09), _cage_lamp_mat, Vector3(side * 0.5, 2.1, 0.55)))
 	for side: float in [-1.0, 1.0]:
 		_body.add_child(LowPoly.cylinder(0.12, 0.16, frame, Vector3(side * 0.42, 0.98, -1.74), Vector3(PI * 0.5, 0, 0), 8))
 		_body.add_child(LowPoly.cylinder(0.09, 0.03, lamp, Vector3(side * 0.42, 0.98, -1.83), Vector3(PI * 0.5, 0, 0), 8))

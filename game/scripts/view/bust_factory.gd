@@ -19,6 +19,8 @@ const JAW_OPEN := 0.32
 static var _rust_tex: Texture2D
 static var _rust_checked := false
 static var _grime_tex: NoiseTexture2D
+static var _wrinkle_tex: NoiseTexture2D
+static var _pore_tex: NoiseTexture2D
 
 
 static func build(who: String) -> Node3D:
@@ -82,9 +84,25 @@ static func _baron(root: Node3D, head: Node3D) -> void:
 		_e(kit, white, Vector3(0.06, 0.045, 0.04), Vector3(s * 0.2, 0.14, 0.49))
 		_e(kit, dark, Vector3(0.026, 0.03, 0.02), Vector3(s * 0.2, 0.14, 0.525))
 		_f(kit, _cloth(Color("3a2a22"), 1.0), Vector2(0.03, 0.04), Vector2(0.02, 0.03), 0.22, Vector3(s * 0.22, 0.24, 0.47), Vector3(0, 0, s * 1.2 + s * 0.25))
-	_e(kit, flush, Vector3(0.12, 0.1, 0.1), Vector3(0, -0.03, 0.53))   # nochal
-	_e(kit, dark, Vector3(0.025, 0.02, 0.02), Vector3(-0.045, -0.09, 0.6))
-	_e(kit, dark, Vector3(0.025, 0.02, 0.02), Vector3(0.045, -0.09, 0.6))
+	# Nos: grzbiet od brwi, szerokie skrzydełka i mięsisty, ale nie kulisty czubek.
+	_f(kit, skin, Vector2(0.045, 0.035), Vector2(0.03, 0.025), 0.17, Vector3(0, 0.05, 0.535), Vector3(-0.32, 0, 0))
+	_e(kit, flush, Vector3(0.075, 0.06, 0.065), Vector3(0, -0.045, 0.565))
+	for s: float in [-1.0, 1.0]:
+		_e(kit, flush, Vector3(0.042, 0.038, 0.045), Vector3(s * 0.062, -0.065, 0.535), Vector3(0, 0, s * 0.4))
+		_e(kit, dark, Vector3(0.022, 0.013, 0.02), Vector3(s * 0.04, -0.098, 0.575))
+	# Zmarszczki: bruzdy na czole, worki pod oczami, fałdy od nosa do ust.
+	var crease := _skin(Color("9a5e4c"), 0.7)
+	for k in 3:
+		_e(kit, crease, Vector3(0.2 - k * 0.03, 0.011, 0.03), Vector3(0, 0.29 + k * 0.055, 0.47 - k * 0.03), Vector3(-0.5, 0, 0.04 * (k - 1)))
+	for s: float in [-1.0, 1.0]:
+		_e(kit, crease, Vector3(0.08, 0.012, 0.03), Vector3(s * 0.2, 0.075, 0.5), Vector3(-0.2, 0, s * -0.15))
+		_e(kit, crease, Vector3(0.012, 0.09, 0.03), Vector3(s * 0.15, -0.14, 0.5), Vector3(0, 0, s * 0.45))
+	# Stara blizna przez lewy policzek i szczecina na podgardlu.
+	var scar := _skin(Color("e0a894"), 0.4)
+	_e(kit, scar, Vector3(0.012, 0.13, 0.03), Vector3(-0.36, -0.08, 0.42), Vector3(0.2, -0.5, 0.6))
+	var stubble := _cloth(Color("5a3e32"), 1.0)
+	for s: float in [-1.0, 1.0]:
+		_e(kit, stubble, Vector3(0.22, 0.16, 0.08), Vector3(s * 0.33, -0.4, 0.35), Vector3(0.5, s * 0.6, 0))
 	# Monokl na łańcuszku.
 	_t(kit, gold, 0.1, 0.016, Vector3(0.2, 0.14, 0.53), Vector3(PI * 0.5, 0, 0))
 	_tube(kit, gold, Vector3(0.29, 0.1, 0.52), Vector3(0.5, -0.45, 0.4), 0.008, 0.008)
@@ -435,6 +453,11 @@ static func _skin(color: Color, roughness: float = 0.6) -> StandardMaterial3D:
 	m.albedo_texture = _grime()
 	m.uv1_triplanar = true
 	m.uv1_scale = Vector3(1.4, 1.4, 1.4)
+	# Zmarszczki, pory i drobne blizny z mapy normalnych – skóra nie wygląda jak glina.
+	m.normal_enabled = true
+	m.normal_texture = _wrinkles()
+	m.normal_scale = 0.7
+	m.roughness_texture = _pores()
 	return m
 
 
@@ -442,6 +465,7 @@ static func _skin(color: Color, roughness: float = 0.6) -> StandardMaterial3D:
 static func _cloth(color: Color, roughness: float = 0.95) -> StandardMaterial3D:
 	var m := _skin(color, roughness)
 	m.uv1_scale = Vector3(2.2, 2.2, 2.2)
+	m.normal_scale = 1.1
 	return m
 
 
@@ -489,3 +513,51 @@ static func _grime() -> Texture2D:
 		_grime_tex.noise = noise
 		_grime_tex.color_ramp = ramp
 	return _grime_tex
+
+
+## Mapa normalnych skóry: komórkowy szum o ostrych grzbietach (zmarszczki, fałdy, stare
+## blizny) z drobnym szumem porów. Generowana raz, proceduralnie, wspólna dla wszystkich.
+static func _wrinkles() -> Texture2D:
+	if _wrinkle_tex == null:
+		var noise := FastNoiseLite.new()
+		noise.noise_type = FastNoiseLite.TYPE_CELLULAR
+		noise.cellular_distance_function = FastNoiseLite.DISTANCE_EUCLIDEAN
+		noise.cellular_return_type = FastNoiseLite.RETURN_DISTANCE2_SUB
+		noise.frequency = 0.022
+		noise.fractal_type = FastNoiseLite.FRACTAL_RIDGED
+		noise.fractal_octaves = 3
+		noise.fractal_gain = 0.45
+		noise.seed = 11
+		_wrinkle_tex = NoiseTexture2D.new()
+		_wrinkle_tex.width = 256
+		_wrinkle_tex.height = 256
+		_wrinkle_tex.seamless = true
+		_wrinkle_tex.as_normal_map = true
+		_wrinkle_tex.bump_strength = 4.0
+		_wrinkle_tex.noise = noise
+	return _wrinkle_tex
+
+
+## Szorstkość skóry: pory i plamy potu (błyszczące i matowe miejsca na zmianę).
+static func _pores() -> Texture2D:
+	if _pore_tex == null:
+		var noise := FastNoiseLite.new()
+		noise.noise_type = FastNoiseLite.TYPE_VALUE_CUBIC
+		noise.frequency = 0.12
+		noise.fractal_octaves = 2
+		noise.seed = 23
+		var ramp := Gradient.new()
+		ramp.set_color(0, Color(0.55, 0.55, 0.55))
+		ramp.set_color(1, Color(1.0, 1.0, 1.0))
+		_pore_tex = NoiseTexture2D.new()
+		_pore_tex.width = 128
+		_pore_tex.height = 128
+		_pore_tex.seamless = true
+		_pore_tex.noise = noise
+		_pore_tex.color_ramp = ramp
+	return _pore_tex
+
+
+## Wspólna tekstura normalnych skóry (do testów: wszystkie popiersia ją dzielą).
+static func skin_normal_texture() -> Texture2D:
+	return _wrinkles()

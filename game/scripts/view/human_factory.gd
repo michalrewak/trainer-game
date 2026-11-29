@@ -170,6 +170,8 @@ static func standing(look: Dictionary) -> Node3D:
 		arm.material_override = mat
 		arm.position = Vector3(side * SHOULDER_X * thin, hip_y + SHOULDER_Y, 0.0)
 		root.add_child(arm)
+	# Obrys w burzy i nocą (parametr instancji, bez nowych świateł i materiałów).
+	Palette.mark_actor(root)
 	return root
 
 

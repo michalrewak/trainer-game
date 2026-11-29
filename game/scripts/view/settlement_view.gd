@@ -9,11 +9,20 @@ const HOME := Color("38e0d0")
 ## Brama wyjazdowa stoi tyle metrów za linią startu.
 const DEPARTURE_GATE_M := 34.0
 
+## Mieszkańcy przy drodze: odległość od osi [m] i skala (z kamery za pojazdem byli za mali).
+const PEOPLE_X_MIN := 6.4
+const PEOPLE_X_MAX := 7.0
+const PEOPLE_SCALE := 1.3
+
+## Zachowania w tłumie: pochodnia, machanie, wiwat obiema rękami z podskokiem, wznoszenie
+## pięści, rozglądanie się (wypatrują, kto jedzie).
+enum Crowd { TORCH, WAVE, CHEER, FIST, LOOK }
+
 var _departure: Node3D
 var _arrival: Node3D
 var _arrival_d := -1.0
 var _people: Array[Node3D] = []
-## 0 = stoi z pochodnią, 1 = macha jedną ręką, 2 = macha obiema i podskakuje.
+## Zachowanie: Crowd.TORCH, WAVE, CHEER, FIST, LOOK (crowd_pose).
 var _people_mode: Array[int] = []
 var _flames: Array[Node3D] = []
 var _time := 0.0
@@ -44,14 +53,20 @@ func sync(sim: RunSimulation, delta: float) -> void:
 		_arrival.queue_free()
 		_arrival = null
 		_prune()
-	# Ludzie machają, ogień migocze.
+	# Ludzie żyją: każdy ma swój rytm; im bliżej pojazdu, tym głośniej wiwatują.
 	for i in _people.size():
-		if is_instance_valid(_people[i]):
-			var mode := _people_mode[i]
-			_people[i].position.y = absf(sin(_time * 5.0 + i * 1.7)) * (0.18 if mode == 2 else 0.03)
-			_people[i].rotation.y = sin(_time * 1.3 + i) * 0.15
-			if mode > 0:
-				HumanFactory.wave_person(_people[i], _time + i * 0.7, 1.0, mode == 2)
+		var p := _people[i]
+		if not is_instance_valid(p):
+			continue
+		var holder := p.get_parent() as Node3D
+		var z_rel := holder.position.z + (holder.get_parent() as Node3D).position.z if holder != null and holder.get_parent() is Node3D else 0.0
+		var excite := 1.0 - smoothstep(12.0, 45.0, absf(z_rel))
+		var pose := crowd_pose(_people_mode[i], _time, 0.75 + 0.11 * float(i % 5), float(i) * 1.7, excite)
+		p.position.y = pose["bob"]
+		p.rotation.y = pose["yaw"]
+		p.rotation.z = pose["lean"]
+		if _people_mode[i] != Crowd.TORCH:
+			HumanFactory.wave_person(p, _time * pose["rate"] + i * 0.7, pose["wave"], pose["both"])
 	for i in _flames.size():
 		if is_instance_valid(_flames[i]):
 			var k := 1.0 + 0.25 * sin(_time * 17.0 + i * 2.3)
@@ -178,14 +193,16 @@ func _build_yard(root: Node3D, dir: float) -> void:
 		var s := -1.0 if i % 2 == 0 else 1.0
 		var person := HumanFactory.standing(HumanFactory.villager_look(i * 3 + int(s > 0.0)))
 		var holder := Node3D.new()
-		holder.position = Vector3(s * rng.randf_range(6.0, 7.0), 0, dir * (2.5 + i * 3.4 + rng.randf_range(-0.8, 0.8)))
+		# Tuż przy krawędzi drogi (pobocze od 6,2 m) i w skali ×1,3 – widoczni z kamery za pojazdem.
+		holder.position = Vector3(s * rng.randf_range(PEOPLE_X_MIN, PEOPLE_X_MAX), 0, dir * (2.5 + i * 3.4 + rng.randf_range(-0.8, 0.8)))
+		holder.scale = Vector3.ONE * PEOPLE_SCALE
 		# Twarzą do drogi, lekko w stronę nadjeżdżającego.
 		holder.rotation.y = s * (PI * 0.5 + 0.35)
 		if i % 7 == 3:
-			holder.scale = Vector3.ONE * 0.68
+			holder.scale = Vector3.ONE * PEOPLE_SCALE * 0.7
 		holder.add_child(person)
-		var mode := 0 if i % 5 == 4 else (2 if i % 4 == 1 else 1)
-		if mode == 0:
+		var mode := crowd_mode(i)
+		if mode == Crowd.TORCH:
 			# Pochodnia w uniesionej ręce – czytelna nocą.
 			var arm := person.get_node("ArmR") as Node3D
 			arm.rotation.z = 1.9
@@ -198,3 +215,46 @@ func _build_yard(root: Node3D, dir: float) -> void:
 		root.add_child(holder)
 		_people.append(person)
 		_people_mode.append(mode)
+
+
+## Zachowanie i-tej osoby przy drodze (większość macha albo trzyma pochodnię).
+static func crowd_mode(i: int) -> int:
+	if i % 5 == 4:
+		return Crowd.TORCH
+	if i % 7 == 5:
+		return Crowd.LOOK
+	if i % 4 == 1:
+		return Crowd.CHEER
+	if i % 4 == 3:
+		return Crowd.FIST
+	return Crowd.WAVE
+
+
+## Poza w chwili t: rate – własne tempo (0,75–1,2), phase – przesunięcie, excite 0..1 –
+## jak blisko jest pojazd (z daleka spokojne kołysanie, z bliska wiwat).
+## Zwraca {bob, yaw, lean, wave, both, rate}: podskok [m], obrót i przechył [rad],
+## uniesienie rąk 0..1 (HumanFactory.wave_person).
+static func crowd_pose(mode: int, t: float, rate: float, phase: float, excite: float) -> Dictionary:
+	var tt := t * rate + phase
+	var sway := sin(tt * 1.6) * 0.06
+	var pose := {"bob": 0.0, "yaw": sin(tt * 0.9) * 0.12, "lean": sway, "wave": 0.0, "both": false, "rate": rate}
+	match mode:
+		Crowd.TORCH:
+			pose["bob"] = absf(sin(tt * 2.2)) * 0.02
+			pose["lean"] = sway * 1.4
+		Crowd.WAVE:
+			pose["bob"] = absf(sin(tt * 4.5)) * 0.03
+			pose["wave"] = lerpf(0.75, 1.0, excite)
+		Crowd.CHEER:
+			pose["bob"] = absf(sin(tt * 5.5)) * lerpf(0.05, 0.22, excite)
+			pose["wave"] = 1.0
+			pose["both"] = true
+		Crowd.FIST:
+			# Pięść w górę w rytmie okrzyku.
+			pose["bob"] = maxf(0.0, sin(tt * 4.0)) * 0.06 * excite
+			pose["wave"] = lerpf(0.55, 0.95, 0.5 + 0.5 * sin(tt * 4.0)) * lerpf(0.6, 1.0, excite)
+		Crowd.LOOK:
+			# Rozgląda się wzdłuż drogi, czasem unosi rękę nad oczy.
+			pose["yaw"] = sin(tt * 0.7) * 0.7
+			pose["wave"] = 0.35 * maxf(0.0, sin(tt * 0.5))
+	return pose
