@@ -44,6 +44,8 @@ var _duration_index := 0
 var _pad_test: PadTest
 
 const WEEK_BAR_PX := 420.0
+## Wysokość dolnej podpowiedzi z zapasem na kreski nad wielkimi Ó/Ź (rozmiar 20 → ~24 px tekstu).
+const HINT_MIN_HEIGHT := 36.0
 
 
 func _ready() -> void:
@@ -257,6 +259,10 @@ func _build() -> void:
 	var hint := UiStyle.caption("Krzyżak/strzałki – wybór, A/Enter – zatwierdź   ·   Select/F2 – test pada   ·   F11 pełny ekran", 20)
 	# Podpowiedź nie może poszerzać kolumny (garaż jest ciasny) – najwyżej się przytnie.
 	hint.clip_text = true
+	# clip_text przycina do prostokąta etykiety, a jej wysokość to tylko ascent+descent fontu:
+	# kreski nad wielkimi Ó, Ź, Ś wystają ponad ascent i znikały („WYBOR”, „ZATWIERDZ”).
+	# Wyższa etykieta (tekst wyśrodkowany w pionie) daje zapas nad wersalikami.
+	hint.custom_minimum_size.y = HINT_MIN_HEIGHT
 	col.add_child(hint)
 	(func() -> void:
 		if _go_button.is_inside_tree():
