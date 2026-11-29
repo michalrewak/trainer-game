@@ -16,9 +16,26 @@ func test_no_pad_warns_not_detected() -> void:
 func test_healthy_pad_has_no_warnings() -> void:
 	var c := PadCheck.new()
 	_settled(c)
+	c.observe(0.1, Vector2.ZERO, Vector2.ZERO, 0.5, 0.5)
 	c.observe(0.1, Vector2.ZERO, Vector2.ZERO, 1.0, 1.0)
 	c.observe(0.1, Vector2.ZERO, Vector2.ZERO, 0.0, 0.0)
 	assert_eq(c.warnings(true, true), [] as Array[String])
+
+
+func test_digital_trigger_warns_ds4_mode() -> void:
+	var c := PadCheck.new()
+	_settled(c)
+	for i in 3:
+		c.observe(0.1, Vector2.ZERO, Vector2.ZERO, 0.0, 1.0)
+		c.observe(0.1, Vector2.ZERO, Vector2.ZERO, 0.0, 0.0)
+	var w := c.warnings(true, true)
+	assert_eq(w.size(), 1, str(w))
+	assert_true(w[0].contains("cyfrowy") and w[0].contains("Home+B"), w[0])
+	# Jedna próbka pośrednia = trigger analogowy, ostrzeżenie znika.
+	c.observe(0.1, Vector2.ZERO, Vector2.ZERO, 0.0, 0.4)
+	assert_eq(c.warnings(true, true).size(), 0)
+	c.reset()
+	assert_eq(c.rt_mid_samples, 0)
 
 
 func test_unknown_pad_warns() -> void:
@@ -95,4 +112,5 @@ func test_pad_test_screen_builds_without_pad() -> void:
 	screen._update(0.1)
 	assert_true(screen.current_warnings()[0].begins_with("Nie wykryto pada"))
 	assert_eq(screen._pad_name.text, "NIE WYKRYTO PADA")
+	assert_true(screen._trigger_value[1].text.ends_with("0 W"), screen._trigger_value[1].text)
 	screen.free()

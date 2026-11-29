@@ -3,7 +3,8 @@ extends Control
 ## Ekran „Test pada” (z garażu: Select na padzie albo F2). Na żywo: nazwa i GUID pada,
 ## obie gałki, oba triggery (0–100%), przyciski i krzyżak – przy każdym akcja gry.
 ## Ostrzega, gdy pada nie ma, trigger nie dochodzi do końca albo coś spoczywa poza zerem.
-## Zamyka się B albo Esc; dopóki jest otwarty, połyka całe wejście (garaż pod spodem stoi).
+## Zamyka się B albo Esc; dopóki jest otwarty, połyka wejście (garaż pod spodem stoi) –
+## poza przełączaniem pełnego ekranu i monitora, które obsługuje autoload App.
 
 signal closed
 
@@ -64,8 +65,15 @@ func _process(delta: float) -> void:
 	_update(delta)
 
 
-## Całe wejście zostaje tutaj; B / Esc zamyka (z krótką blokadą na wciśnięcie otwierające).
+## Akcje okna przepuszczane do App (F11, Alt+Enter itd.).
+const PASS_THROUGH: Array[StringName] = [&"toggle_fullscreen", &"next_screen"]
+
+
+## Wejście zostaje tutaj; B / Esc zamyka (z krótką blokadą na wciśnięcie otwierające).
 func _input(event: InputEvent) -> void:
+	for action in PASS_THROUGH:
+		if InputMap.has_action(action) and event.is_action(action):
+			return
 	get_viewport().set_input_as_handled()
 	if Time.get_ticks_msec() - _opened_at < 200:
 		return
@@ -118,7 +126,10 @@ func _update(delta: float) -> void:
 		_trigger_fill[i].size.x = BAR_W * float(triggers[i])
 		var full := float(triggers[i]) >= PadCheck.TRIGGER_FULL
 		_trigger_fill[i].color = Palette.UI_GOOD if full else Palette.UI_ACCENT
-		var watts := "  ·  %d W" % roundi(GamepadPowerSource.band(rt) * ManualPowerModel.new().trigger_max_watts) if i == 1 else ""
+		var watts := ""
+		if i == 1:
+			# Nierozpoznany pad: GamepadPowerSource nie bierze mocy z triggera (osie niepewne).
+			watts = "  ·  %d W" % roundi(GamepadPowerSource.band(rt) * PadCheck.trigger_max_watts) if known or not connected else "  ·  0 W (moc krzyżakiem)"
 		_trigger_value[i].text = "%d%%  (max %d%%)%s" % [roundi(float(triggers[i]) * 100.0), roundi(float(check.trigger_max[i]) * 100.0), watts]
 	var sticks := [ls, rs]
 	for i in 2:

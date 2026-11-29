@@ -160,13 +160,13 @@ func _test_run() -> void:
 	# Lewa gałka przesuwa pojazd płynnie (bez skoku o cały pas w jednej klatce).
 	var x0 := sim.lanes.x_m
 	_axis(JOY_AXIS_LEFT_X, 0.8)
-	await _frames(2)
+	await _frames(4)
 	var x_first := sim.lanes.x_m
 	await _seconds(0.25)
 	var x1 := sim.lanes.x_m
 	_axis(JOY_AXIS_LEFT_X, 0.0)
 	_check(x1 > x0 + 0.5, "lewa gałka w prawo przesuwa pojazd (%.2f → %.2f m)" % [x0, x1])
-	_check(x_first - x0 < sim.lanes.lane_width_m * 0.5, "ruch gałką jest płynny (pierwsze klatki %.2f m)" % (x_first - x0))
+	_check(x_first - x0 > 0.0 and x_first - x0 < sim.lanes.lane_width_m * 0.5, "ruch gałką jest płynny (pierwsze klatki %.2f m z %.2f m pasa)" % [x_first - x0, sim.lanes.lane_width_m])
 	await _seconds(1.2)
 	# Krzyżak ← przeskakuje o pas.
 	var lane0 := sim.lanes.target_lane
@@ -189,8 +189,8 @@ func _test_run() -> void:
 	_check(sim.combat.fire_held, "lewy trigger = ogień")
 	_axis(JOY_AXIS_TRIGGER_LEFT, 0.0)
 	await _frames(4)
-	if sim.combat.enabled:
-		_check(shots[0] > 0, "wieżyczka strzela (pociski: %d)" % shots[0])
+	_check(sim.combat.enabled, "walka włączona w jeździe swobodnej (wieżyczka gotowa)")
+	_check(shots[0] > 0, "wieżyczka strzela (pociski: %d)" % shots[0])
 	_check(not sim.combat.fire_held, "puszczony trigger – koniec ognia")
 	# RB odpala dopalacz (X jest drugim przypisaniem).
 	var used := sim.expedition.boosts_used

@@ -2,7 +2,8 @@ class_name PadCheck
 extends RefCounted
 ## Logika ekranu „Test pada” (bez węzłów, testowalna): co robi każdy przycisk i oś w grze
 ## (czytane z mapy wejść, więc zawsze zgodne z project.godot) oraz ostrzeżenia
-## o kłopotach z padem – brak pada, trigger niedochodzący do końca, dryf w spoczynku.
+## o kłopotach z padem – brak pada, trigger niedochodzący do końca albo cyfrowy (same
+## skoki 0/100%), dryf w spoczynku.
 
 ## Opis akcji gry widziany przez gracza.
 const ACTION_TEXT := {
@@ -46,11 +47,18 @@ const STICK_REST_MAX := 0.15
 const REST_SETTLE_S := 1.5
 ## Od tej wartości uznajemy, że gracz próbował wcisnąć trigger.
 const TRIGGER_TRIED := 0.3
+## Wartości triggera uznawane za „pośrednie” (analogowe), jak w GamepadPowerSource._detect_digital.
+const TRIGGER_MID_LOW := 0.05
+const TRIGGER_MID_HIGH := 0.95
+## Pełna moc z triggera w watach (czytana raz z modelu, z którego korzysta jazda).
+static var trigger_max_watts: float = ManualPowerModel.new().trigger_max_watts
 
 var observed_s := 0.0
 var trigger_max := [0.0, 0.0]
 var trigger_rest := [1.0, 1.0]
 var stick_rest := [1.0, 1.0]
+## Ile próbek RT wypadło między 0 a 100% (zero przy pełnym wciśnięciu = trigger cyfrowy).
+var rt_mid_samples := 0
 
 
 func reset() -> void:
@@ -58,6 +66,7 @@ func reset() -> void:
 	trigger_max = [0.0, 0.0]
 	trigger_rest = [1.0, 1.0]
 	stick_rest = [1.0, 1.0]
+	rt_mid_samples = 0
 
 
 ## Jedna próbka stanu pada: gałki (lewa, prawa) i triggery (lewy, prawy, 0..1).
@@ -67,6 +76,8 @@ func observe(delta: float, left_stick: Vector2, right_stick: Vector2, lt: float,
 	for i in 2:
 		trigger_max[i] = maxf(trigger_max[i], triggers[i])
 		trigger_rest[i] = minf(trigger_rest[i], triggers[i])
+	if rt > TRIGGER_MID_LOW and rt < TRIGGER_MID_HIGH:
+		rt_mid_samples += 1
 	stick_rest[0] = minf(stick_rest[0], left_stick.length())
 	stick_rest[1] = minf(stick_rest[1], right_stick.length())
 
@@ -82,10 +93,12 @@ func warnings(connected: bool, known: bool) -> Array[String]:
 	var names := ["Lewy trigger (LT)", "Prawy trigger (RT)"]
 	for i in 2:
 		if trigger_max[i] >= TRIGGER_TRIED and trigger_max[i] < TRIGGER_FULL:
-			var extra := "  W grze najwyżej %d W." % roundi(GamepadPowerSource.band(trigger_max[i]) * ManualPowerModel.new().trigger_max_watts) if i == 1 else ""
+			var extra := "  W grze najwyżej %d W." % roundi(GamepadPowerSource.band(trigger_max[i]) * trigger_max_watts) if i == 1 else ""
 			out.append("%s dochodzi tylko do %d%% – wciśnij do oporu.%s" % [names[i], roundi(trigger_max[i] * 100.0), extra])
 		if observed_s >= REST_SETTLE_S and trigger_rest[i] > TRIGGER_REST_MAX:
 			out.append("%s spoczywa na %d%%, nie wraca do zera%s." % [names[i], roundi(trigger_rest[i] * 100.0), " – doda mocy bez naciskania" if i == 1 else ""])
+	if trigger_max[1] >= TRIGGER_FULL and rt_mid_samples == 0:
+		out.append("Prawy trigger (RT) jest cyfrowy – same skoki 0/100%. Przełącz pad na tryb DS4 (Home+B), żeby moc szła płynnie.")
 	var sticks := ["Lewa gałka", "Prawa gałka"]
 	for i in 2:
 		if observed_s >= REST_SETTLE_S and stick_rest[i] > STICK_REST_MAX:

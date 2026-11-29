@@ -55,7 +55,7 @@ przy RT także waty), przyciski i krzyżak – przy każdym akcję, którą obs�
 1. Nazwa pada u góry i dopisek „rozpoznany (SDL)”. „NIE WYKRYTO PADA” = pad niesparowany
    albo wyłączony; „NIEROZPOZNANY” = osie mogą być pomieszane (moc wtedy krzyżakiem ↑↓).
 2. **RT** wciśnij powoli do oporu: pasek rośnie płynnie do 100% i ~350 W. Same skoki 0/100%
-   to cyfrowy trigger (tryb Switch – przełącz na DS4: Home+B). Ostrzeżenie „dochodzi tylko
+   to cyfrowy trigger (tryb Switch – ekran ostrzeże: przełącz na DS4, Home+B). Ostrzeżenie „dochodzi tylko
    do N%” znaczy, że pełnej mocy z pada nie osiągniesz.
 3. Puść RT i LT, zostaw gałki: paski wracają do 0%, kropki do środka. Inaczej po 1,5 s pojawi
    się ostrzeżenie o spoczynku poza zerem (trigger dodawałby mocy, gałka znosiłaby pojazd).
