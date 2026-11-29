@@ -286,6 +286,17 @@ static func ramp_ftp_result(summary: Dictionary) -> float:
 	return w
 
 
+## Czy wyprawa zalicza sesję kampanii: przejechana do końca, a Rytuał Progu także wtedy, gdy
+## rampa dała wynik, a wyprawa skończyła się w schłodzeniu („Zakończ”, checkpoint po awarii).
+static func campaign_session_counts(summary: Dictionary) -> bool:
+	if not (summary.get("campaign") is Dictionary):
+		return false
+	if bool(summary.get("completed", false)):
+		return true
+	var info: Dictionary = summary["campaign"]
+	return int(info.get("kind", -1)) == CampaignCatalog.Kind.TEST and int(summary.get("new_ftp_w", 0)) > 0
+
+
 ## Czy wyprawa o tym identyfikatorze jest już w historii.
 func has_run(run_id: String) -> bool:
 	if run_id == "":
@@ -321,8 +332,8 @@ func record_run(summary: Dictionary, timestamp: String = "") -> bool:
 	summary["new_records"] = broken
 	var run := summary.duplicate(true)
 	run["date"] = timestamp if timestamp != "" else Time.get_datetime_string_from_system(false, true)
-	# Kampania: sesja liczy się tylko przejechana do końca.
-	if summary.get("campaign") is Dictionary and bool(summary.get("completed", false)):
+	# Kampania: sesja liczy się przejechana do końca (Rytuał Progu – gdy dał wynik).
+	if campaign_session_counts(summary):
 		_record_campaign_session(summary["campaign"], summary, str(run["date"]))
 	var scrap := int(run.get("scrap", 0))
 	data["total_scrap"] = total_scrap() + scrap

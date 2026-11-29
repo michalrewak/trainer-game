@@ -395,8 +395,8 @@ func _on_workout_step(index: int, step: WorkoutStep) -> void:
 	weather.set_storm(0.85 if storm_on else 0.0)
 	var erg_w := workout.target_w(t)
 	if ramp != null:
-		# Symulowany ERG (pad, autopilot) na teście FTP "pęka" przy 135% FTP, żeby rytuał miał koniec.
-		erg_w = RampTest.erg_target(erg_w, App.ftp_w(), autopilot == null and power.supports_resistance_control())
+		# Symulowany ERG (pad, autopilot, mostek --sim) na teście FTP "pęka" przy 135% FTP, żeby rytuał miał koniec.
+		erg_w = RampTest.erg_target(erg_w, App.ftp_w(), autopilot == null and RampTest.real_resistance(power))
 	_set_erg(erg_w)
 	_erg_refresh = 0.0
 	var title := "INTERWAŁ – BURZA PIASKOWA" if hard else step.display_label().to_upper()

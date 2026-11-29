@@ -117,6 +117,8 @@ var _failed_attempts := 0
 var _data_count := 0
 
 var _bridge_state := ""
+## Mostek choć raz zgłosił symulator (--sim): ta wyprawa nie mówi nic o nogach gracza.
+var _sim_seen := false
 var _device := ""
 var _bridge_erg := 0.0
 var _last_data_at := -1.0
@@ -200,6 +202,11 @@ func get_hint() -> String:
 
 func get_record_tag() -> String:
 	return "trainer"
+
+
+## Symulator mostka oddaje dokładnie cel ERG – jego wyniki nie zmieniają FTP ani rekordów.
+func sets_records() -> bool:
+	return not _sim_seen
 
 
 ## Powód czekania/pauzy: stan mostka i trenażera, a bez mostka – jak go uruchomić.
@@ -336,6 +343,8 @@ func handle_message(text: String) -> void:
 			_data_count += 1
 		"status":
 			_bridge_state = str(msg["state"])
+			if _bridge_state == BRIDGE_SIM:
+				_sim_seen = true
 			_device = str(msg["device"])
 			_bridge_erg = float(msg["erg"])
 		"error":
