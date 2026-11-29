@@ -68,6 +68,10 @@ var time_mode := ""
 var render_scale := 0.0
 ## Limit klatek z flagi (0 = z ustawień garażu).
 var fps := 0
+## Skala HUD z flagi (0 = z ustawień garażu).
+var hud_scale := 0.0
+## Pokaz HUD do zrzutów: co kilka sekund komunikat, napis i mówiąca postać naraz.
+var hud_demo := false
 
 
 static func parse(args: PackedStringArray) -> LaunchOptions:
@@ -122,6 +126,8 @@ static func parse(args: PackedStringArray) -> LaunchOptions:
 				o.no_raids = true
 			"--convoy-test":
 				o.convoy_test = true
+			"--hud-demo":
+				o.hud_demo = true
 			"--no-convoys":
 				o.no_convoys = true
 			"--mute":
@@ -148,6 +154,9 @@ static func parse(args: PackedStringArray) -> LaunchOptions:
 			"--fps":
 				if value.is_valid_float() and value.to_float() > 0.0:
 					o.fps = FrameLimit.normalize(value.to_float())
+			"--hud-scale":
+				if value.is_valid_float() and value.to_float() > 0.0:
+					o.hud_scale = HudLayout.normalize_scale(value.to_float())
 			"--render-scale":
 				if value.is_valid_float() and value.to_float() > 0.0:
 					o.render_scale = RenderScale.normalize(value.to_float())

@@ -234,6 +234,7 @@ func _ride(delta: float) -> void:
 	_update_views(delta, p)
 	_update_challenge_hud()
 	_tick_chatter(delta, p)
+	_tick_hud_demo(delta)
 	_tick_records(delta)
 	if sim.vehicle.speed_mps > 1.5:
 		hud.set_persistent_message("")
@@ -695,6 +696,22 @@ func _on_convoy_finished(_info: Dictionary, result: Dictionary) -> void:
 			_say("fortress", 2)
 
 
+var _hud_demo_t := 3.0
+
+
+## --hud-demo (do zrzutów): komunikat, napis i mówiąca postać naraz, co 8 s.
+func _tick_hud_demo(delta: float) -> void:
+	if App.options == null or not App.options.hud_demo:
+		return
+	_hud_demo_t -= delta
+	if _hud_demo_t > 0.0:
+		return
+	_hud_demo_t = 8.0
+	hud.say(Chatter.make(Chatter.MECH, "Komplet zleceń! Kanister już leci na pakę, nie zgub go na wybojach."), 2)
+	hud.show_message("ZLECENIE WYKONANE\nZbierz 24 zębatek  ·  +20 złomu", 3.5)
+	hud.show_popup("KOMPLET ZLECEŃ! +1 PALIWA", Palette.UI_GOOD, 2.5)
+
+
 ## Panel konwoju: schemat kolumny, pozycja gracza i polecenie „przyspiesz / zwolnij”.
 ## Zwraca true, gdy konwój zajmuje linię statusu.
 func _update_convoy_hud() -> bool:
@@ -853,19 +870,20 @@ func _update_plan_convoy_hud(c: ConvoyDirector) -> void:
 		order = "ZA MOCNO – mijasz sprzęg. Zejdź do %s" % band
 	else:
 		order = "Dojeżdżasz do sprzęgu (%d m)" % ceili(absf(c.plan_station_m))
-	var pace := "%s · %s · krok jeszcze %d s" % ["KONWÓJ GNA" if c.pace_fast else "KONWÓJ HAMUJE", band, ceili(c.pace_left_s())]
+	# Widełki są na desce rozdzielczej, a czas kroku w panelu planu – tu tylko polecenie.
+	var status := order
 	if not c.jackpot and c.tractor != null and c.tractor.is_alive() and c.tractor.exposed:
-		pace += "\nPrawa gałka: wyceluj w ciągnik po łup ×1,5"
+		status += "\nPrawa gałka: ciągnik, łup ×1,5"
 	var title := "%s  ·  w klatce: %d  ·  do końca odcinka %s" % [str(c.info["name"]).to_upper(), c.freed_now(), UiStyle.clock(c.plan_time_left_s())]
 	hud.update_convoy({
-		"title": title, "status": "%s\n%s" % [order, pace], "color": col, "rel": rel, "beside": beside,
+		"title": title, "status": status, "color": col, "rel": rel, "beside": beside,
 		"has_guard": c.guard_attached, "has_tractor": c.tractor_attached and c.tractor.is_alive(),
 		"hitch_rear": c.hitch_rear.is_alive(), "hitch_front": c.hitch_front.is_alive(),
 		"guard_hp": float(c.guard.hp) / c.guard.max_hp, "tractor_hp": float(c.tractor.hp) / c.tractor.max_hp,
 		"hitch_rear_hp": float(c.hitch_rear.hp) / c.hitch_rear.max_hp, "hitch_front_hp": float(c.hitch_front.hp) / c.hitch_front.max_hp,
 		"window": c.open_window(), "board": -1.0,
 	})
-	hud.update_challenge("SWORZEŃ %d%% · %s · %s" % [cut, "GNA" if c.pace_fast else "HAMUJE", band], col)
+	hud.update_challenge("SWORZEŃ %d%% · KONWÓJ %s" % [cut, "GNA" if c.pace_fast else "HAMUJE"], col)
 	if c.open_window() == 2 and not _plan_window_seen:
 		_plan_window_seen = true
 		_say("plan_window", 1, 30.0)

@@ -119,6 +119,22 @@ func apply_render_scale() -> void:
 		RenderScale.apply(get_tree().root, render_scale())
 
 
+# --- Skala HUD ----------------------------------------------------------------------
+
+## Skala HUD (1.0 = 100%): z flagi --hud-scale albo z garażu. Działa od następnej wyprawy.
+func hud_scale() -> float:
+	if options != null and options.hud_scale > 0.0:
+		return options.hud_scale
+	return HudLayout.normalize_scale(float(settings.get("hud_scale", 1.0)))
+
+
+func set_hud_scale(value: float) -> void:
+	settings["hud_scale"] = HudLayout.normalize_scale(value)
+	if options != null:
+		options.hud_scale = 0.0  # wybór w garażu wygrywa z flagą
+	_save_settings()
+
+
 # --- Limit klatek ------------------------------------------------------------------
 
 ## Limit z opcji silnika przy starcie (--max-fps, np. z .tools/render.sh); 0 = brak.

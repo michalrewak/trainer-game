@@ -161,6 +161,15 @@ dla tego pada (inaczej pad udaje mysz).
   (gra bez limitu potrafi zawiesić sterownik karty). V-Sync jest zawsze włączony. Jednorazowo:
   `--fps=30`. Limit działa tylko z oknem – w trybie `--headless` (testy) gra go nie ustawia;
   z `--max-fps N` silnika (np. `.tools/render.sh`) gra nigdy nie przekroczy N.
+- **Skala HUD** (garaż, obok „Klatki”): 90/100/115/130%, działa od następnej wyprawy.
+  Przy 130% wszystko mieści się na 1920×1080; na niskim oknie skala sama się ogranicza.
+  Na ekranie szerszym niż 16:9 (np. 21:9) HUD zostaje w środkowym pasie 16:9. Jednorazowo:
+  `--hud-scale=130` (albo `1.3`).
+- **Komunikaty HUD** czekają w kolejce (jeden naraz, ważniejszy pierwszy, powtórzenia łączą się
+  w „×2”, drobne są krótkie i przepadają, gdy czekają za długo) i zawsze omijają okno gadającej
+  głowy oraz – jeśli się da – panele. W treningu ze starciem lewa kolumna jest odchudzona:
+  krok i czas do jego końca, schemat kolumny i jedno polecenie; widełki celu są na desce
+  rozdzielczej, a pasek u góry pokazuje tylko stan starcia.
 
 ### Zapis postępu
 
@@ -232,6 +241,8 @@ działają też na starcia w treningu), `--mute`,
 `--plan=res://plans/kanion_4x4.json`, `--time=cycle|day|dusk|night|storm`,
 `--render-scale=0.5` (skala obrazu 3D: 0.25–1 albo 25–100; HUD ostry; nie zapamiętywana),
 `--fps=30` (limit klatek 15–240; domyślnie z garażu, 60; nie zapamiętywany),
+`--hud-scale=130` (skala HUD 80–140%; nie zapamiętywana), `--hud-demo` (do zrzutów: co 8 s
+komunikat, napis i mówiąca postać naraz),
 `--bridge-port=8766`.
 Szczegóły: `game/scripts/app/launch_options.gd`.
 
