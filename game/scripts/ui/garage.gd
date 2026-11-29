@@ -418,7 +418,7 @@ func _refresh() -> void:
 	if missing.is_empty() and not session.is_empty():
 		match int(session["kind"]):
 			CampaignCatalog.Kind.BOSS:
-				_go_button.text = "NA BOSSA!  →  %s" % CampaignCatalog.boss_name(str(session["id"]))
+				_go_button.text = "NA BOSSA!  →  %s" % CampaignCatalog.session_boss_name(str(session["id"]), int(session["index"]))
 			CampaignCatalog.Kind.TEST:
 				_go_button.text = "RYTUAŁ PROGU  →  test FTP"
 	if _buggy != null:

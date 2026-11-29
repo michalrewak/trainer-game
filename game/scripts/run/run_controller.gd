@@ -447,7 +447,7 @@ func _setup_campaign() -> void:
 			var hard_s := 0.0
 			for b in blocks:
 				hard_s += float(b["end_s"]) - float(b["start_s"])
-			boss.setup(sim, CampaignCatalog.boss_name(str(_campaign["id"])), hard_s, blocks.size())
+			boss.setup(sim, CampaignCatalog.session_boss_name(str(_campaign["id"]), int(_campaign["index"])), hard_s, blocks.size())
 			sim.combat.auto_fire = true
 			# Finał kampanii (ostatni boss): twierdza Barona na horyzoncie – tylko widok i kwestie.
 			var finale := CampaignCatalog.is_finale(str(_campaign["id"]), int(_campaign["index"]))

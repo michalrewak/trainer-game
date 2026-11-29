@@ -470,3 +470,26 @@ func test_ash_pass_bosses_see_every_interval_as_an_attack() -> void:
 			assert_eq(int(r["rounds"]), int(r["blocks"]), "%s: walka widzi każde natarcie" % p.name)
 			assert_true((r["boss"] as BossFight).defeated, "%s: trening w widełkach rozbija machinę" % p.name)
 	assert_eq(bosses, 4, "dwóch bossów, każdy w dwóch wariantach")
+
+
+func test_each_boss_session_has_its_own_name() -> void:
+	# Drugi boss kampanii to inna machina niż pierwszy – finał PROG to Twierdza Barona, nie Walec.
+	var first := ""
+	for i in CampaignCatalog.session_count(CampaignCatalog.PROG):
+		if int(CampaignCatalog.session(CampaignCatalog.PROG, i)["kind"]) == CampaignCatalog.Kind.BOSS:
+			first = CampaignCatalog.session_boss_name(CampaignCatalog.PROG, i)
+			break
+	assert_eq(first, "Walec Smalca", "pierwszy boss Drogi do Progu")
+	var fin := CampaignCatalog.finale_index(CampaignCatalog.PROG)
+	assert_eq(CampaignCatalog.session_boss_name(CampaignCatalog.PROG, fin), "Twierdza Barona", "finał to twierdza")
+	for id: String in CampaignCatalog.ORDER:
+		var names: Array[String] = []
+		for i in CampaignCatalog.session_count(id):
+			if int(CampaignCatalog.session(id, i)["kind"]) != CampaignCatalog.Kind.BOSS:
+				continue
+			var boss_name := CampaignCatalog.session_boss_name(id, i)
+			assert_true(boss_name != "" and not boss_name.contains(":") and not boss_name.contains("×"), "%s/%d: imię bossa „%s”" % [id, i, boss_name])
+			assert_eq(boss_name, CampaignCatalog.session_boss_name(id, i), "to samo imię przy ponownym pytaniu")
+			assert_false(names.has(boss_name), "%s: dwóch bossów o imieniu %s" % [id, boss_name])
+			names.append(boss_name)
+	assert_eq(CampaignCatalog.session_boss_name("nie_ma", 0), "", "nieznana kampania")
