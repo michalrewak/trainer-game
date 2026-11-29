@@ -72,6 +72,11 @@ func step(delta: float, hard_now: bool, in_band: bool) -> void:
 			_destroy(sim)
 
 
+## Trwa natarcie (ciężki interwał planu).
+func in_round() -> bool:
+	return _in_round
+
+
 ## Łup za machinę, która uciekła ranna: połowa nagrody za zadane obrażenia.
 func partial_scrap() -> int:
 	return 0 if defeated else roundi(REWARD_SCRAP * (1.0 - hp) * 0.5)

@@ -124,7 +124,12 @@ dla tego pada (inaczej pad udaje mysz).
   interwałów, mniejsza objętość). Postęp jest wspólny dla obu. Dwie sesje to **bossowie** – machiny Barona Smalca: każdy ciężki
   interwał to natarcie, a każda sekunda natarcia z mocą w widełkach zadaje obrażenia
   (85% czasu natarć w widełkach rozbija machinę; słabszy wynik to boss ranny i mniejszy
-  łup). Nie trzeba kierować ani strzelać – trening jest realizowany w 100%. Ostatnia sesja
+  łup). Nie trzeba kierować ani strzelać – trening jest realizowany w 100%. Drugi boss
+  (np. „Twierdza Barona: 2×20 na progu”) to **finał**: na horyzoncie stoi twierdza Barona,
+  która przybliża się z postępem sesji; natarcia to szturmy – obrażenia widać jako pożary
+  i walące się wieże i kominy, rozbity boss obala bramę, a wjazd do osady prowadzi przez
+  zdobytą twierdzę z wiwatującymi pedalarzami (niedobity: twierdza stoi nadpalona). W finale
+  ciężkie interwały nie mają burzy piaskowej, żeby było widać mury. Ostatnia sesja
   to **Rytuał Progu**: test narastający (co minutę +7,5% FTP), który kończy się sam, gdy
   nie utrzymasz stopnia; nowe FTP = 75% najlepszej minuty i od razu zmienia rangę.
   FTP zmienia tylko test na trenażerze – na padzie wynik jest pokazany, ale FTP zostaje.

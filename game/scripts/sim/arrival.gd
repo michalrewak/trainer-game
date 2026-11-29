@@ -12,6 +12,9 @@ const SHOW_S := 50.0
 const LOCK_S := 5.0
 ## Wraki znikają z ostatnich metrów przed bramą i z placu za nią.
 const CLEAR_BEFORE_M := 45.0
+## Ile metrów przed bramą czyścić z wraków w tej wyprawie (finał kampanii: cały wjazd
+## przez zdobytą twierdzę Barona).
+var clear_before_m := CLEAR_BEFORE_M
 const MIN_SPEED := 3.0
 
 ## Dystans bramy od startu wyprawy [m]; ujemny = jeszcze jej nie widać.
