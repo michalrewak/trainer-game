@@ -159,6 +159,27 @@ func test_boss_and_ramp_sessions_have_no_extra_encounters() -> void:
 	assert_false(PlanEncounters.allowed_for_campaign(CampaignCatalog.Kind.TEST), "Rytuał Progu bez starć")
 
 
+## Sesja z bossem: zwykłe potyczki z gangiem też milkną (walczy się tylko z machiną).
+func test_boss_session_has_no_gang_skirmishes() -> void:
+	for allowed in [true, false]:
+		var sim := RunSimulation.new(600.0, 11)
+		sim.generator.wrecks_enabled = false
+		sim.combat.skirmishes = allowed
+		sim.combat.set_first_encounter(5.0)
+		var gang := [0]
+		sim.combat.raider_spawned.connect(func(r: RaiderModel) -> void:
+			if not r.is_convoy_part():
+				gang[0] += 1)
+		var t := 0.0
+		while t < 240.0:
+			sim.step(0.1, 200.0)
+			t += 0.1
+		if allowed:
+			assert_true(gang[0] > 0, "zwykła sesja ma potyczki")
+		else:
+			assert_eq(gang[0], 0, "sesja z bossem bez wozów gangu")
+
+
 func test_every_campaign_session_maps_encounters_inside_action_segments() -> void:
 	var with_encounters := 0
 	for id in CampaignCatalog.ORDER:

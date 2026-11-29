@@ -19,7 +19,8 @@ var contracts: Array[Dictionary] = []
 var done_count := 0
 
 
-## opts: "combat", "convoys", "raids" (czy są włączone), "workout" (czy jedzie plan).
+## opts: "combat", "convoys", "raids" (czy są włączone), "workout" (czy jedzie plan),
+## "skirmishes" (czy gang zjeżdża z boków; domyślnie jak "combat" – sesje z bossem nie).
 func setup(minutes: float, ftp_w: float, seed_value: int, opts: Dictionary = {}) -> void:
 	contracts.clear()
 	done_count = 0
@@ -40,8 +41,9 @@ func setup(minutes: float, ftp_w: float, seed_value: int, opts: Dictionary = {})
 		_make(Kind.NEAR_MISS, minf(8.0, 2.0 + floorf(minutes / 6.0)), reward, 0),
 		_make(Kind.SPEED, Economy.speed_goal_kmh(ftp_w), reward, 0),
 	]
-	if combat:
+	if combat and bool(opts.get("skirmishes", combat)):
 		action.append(_make(Kind.RAIDERS, clampf(roundf(minutes / 4.0), 1.0, 8.0), reward, 0))
+	if combat:
 		action.append(_make(Kind.WRECKS, minf(8.0, 2.0 + floorf(minutes / 5.0)), reward, 0))
 	var big: Array[Dictionary] = []
 	if bool(opts.get("convoys", false)) and minutes >= 6.0:

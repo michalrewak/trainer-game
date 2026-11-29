@@ -53,6 +53,9 @@ var projectiles: Array[Dictionary] = []
 var enabled := true
 ## Pole bezpieczne: brak nowych potyczek, napastnicy się wycofują.
 var suppressed := false
+## Zwykłe potyczki z gangiem (wozy zjeżdżające z boków). Sesje z bossem i Rytuał Progu
+## ich nie mają – walczy się tylko z machiną Barona (PlanEncounters.allowed_for_campaign).
+var skirmishes := true
 var target_power_w := 130.0
 ## Widełki celu (TargetBand): ustawia kontroler zależnie od trybu (swobodna/wyzwanie/trening).
 var target_low_tol := TargetBand.FREE_RIDE_LOW
@@ -145,7 +148,7 @@ func _schedule(delta: float) -> void:
 	var e := sim.expedition
 	if e.finished:
 		return
-	if suppressed:
+	if suppressed or not skirmishes:
 		_pending_spawns.clear()
 		for r in raiders:
 			if r.is_alive() and r.state != RaiderModel.State.RETREAT and not r.is_convoy_part():

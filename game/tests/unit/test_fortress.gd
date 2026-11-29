@@ -167,3 +167,29 @@ func test_distance_fits_the_hills_so_walls_stay_under_the_hud() -> void:
 			moved += 1
 		d += 150.0
 	assert_true(moved > 0, "na pofalowanej trasie odległość się dopasowuje")
+
+
+## Finał: łagodna równina przed murami – korona nie wjeżdża za pasek HUD nawet na
+## najdłuższych podjazdach (przy pełnych wzniesieniach zdarzało się ponad 6°).
+func test_finale_hills_keep_the_crown_low_everywhere() -> void:
+	for seed_value in [3, 7, 21]:
+		var full := CourseProfile.new(seed_value, 1.0)
+		var calm := CourseProfile.new(seed_value, FortressView.HILL_AMPLITUDE)
+		var worst_full := -INF
+		var worst_calm := -INF
+		var d := 800.0
+		while d < 20000.0:
+			for assault in [false, true]:
+				var r := FortressView.horizon_m(0.5, assault)
+				worst_full = maxf(worst_full, FortressView.crown_elev_deg(full, d, FortressView.fit_distance(full, d, r)))
+				worst_calm = maxf(worst_calm, FortressView.crown_elev_deg(calm, d, FortressView.fit_distance(calm, d, r)))
+			d += 50.0
+		assert_true(worst_calm <= 3.6,  "łagodnie: korona najwyżej %.1f° (seed %d)" % [worst_calm, seed_value])
+		assert_true(worst_calm < worst_full - 1.5, "łagodniej niż przy pełnych wzniesieniach (%.1f° / %.1f°)" % [worst_calm, worst_full])
+
+
+## Szturm na płaskim: korona murów nie wyżej niż granica paska HUD bossa.
+func test_assault_distance_keeps_the_crown_under_the_hud_on_flat() -> void:
+	var flat := CourseProfile.new(1, 0.0)
+	var r := FortressView.horizon_m(0.5, true)
+	assert_true(FortressView.crown_elev_deg(flat, 2000.0, r) <= FortressView.FIT_ELEV_DEG + 0.01, "szturm: %.2f°" % FortressView.crown_elev_deg(flat, 2000.0, r))

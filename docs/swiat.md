@@ -287,7 +287,8 @@ Kampania to czterotygodniowy blok treningowy opowiedziany jako pościg za Barone
   przejechana drugi raz jest odpowiednio cięższa.
 
 Stan wdrożenia (2026-11-22): wszystko powyżej działa, a zwykłe sesje kampanii mają starcia
-z filaru 6 (sesje z bossem i Rytuał Progu – nie).
+z filaru 6 (sesje z bossem i Rytuał Progu – nie: ani starć z planu, ani zwykłych potyczek
+z wozami gangu, więc nie ma też zlecenia „Rozbij wozy gangu”).
 
 Finał (2026-11-29): drugi boss kampanii (ostatni przed Rytuałem Progu, rozpoznawany
 w CampaignCatalog.finale_index) to szturm na twierdzę Barona (FortressView): mury ze złomu,
@@ -297,7 +298,9 @@ kolejne pożary, a od 15% obrażeń walą się szczyty wież i kominy. Rozbity b
 na drogę jak most, koła galer stają, flagi zmieniają barwy na nasze, a wjazd do osady
 prowadzi przez zdobytą twierdzę obok wiwatujących pedalarzy. Niedobity: twierdza stoi
 nadpalona za osadą. Plan, ERG i metryki są takie jak w zwykłej walce z bossem; w finale
-ciężkie interwały nie mają burzy piaskowej (mury i dym mają być widoczne).
+ciężkie interwały nie mają burzy piaskowej (mury i dym mają być widoczne). Droga do twierdzy
+biegnie po łagodnej równinie (wzniesienia ×0,15, najwyżej ok. 1%), a w szturmie twierdza
+staje 120 m przed pojazdem – na długich podjazdach korona murów chowała się za paskiem HUD.
 
 ### 5a. Ekonomia: płaci względny wysiłek
 
