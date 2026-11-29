@@ -259,6 +259,7 @@ func _build() -> void:
 		st.content_margin_right = 10
 		lamp.add_theme_stylebox_override("panel", st)
 		lamp.custom_minimum_size = Vector2(200, 0)
+		# Strzałki krzyżaka mają wyższą linię – opis wyśrodkowany w pionie względem lampki.
 		var name_label := UiStyle.label(str(entry[1]), 28, Palette.UI_TEXT, HORIZONTAL_ALIGNMENT_CENTER)
 		lamp.add_child(name_label)
 		lamp.set_meta("name", name_label)
@@ -266,6 +267,8 @@ func _build() -> void:
 		_button_lamps[button] = lamp
 		var desc := UiStyle.label(PadCheck.describe_button(button), 27, Palette.UI_SCRAP)
 		desc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		desc.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		name_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		grid.add_child(desc)
 
 	# Dół: ostrzeżenia albo „gotowe”, podpowiedź wyjścia.

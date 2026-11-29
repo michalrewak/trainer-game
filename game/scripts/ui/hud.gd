@@ -445,6 +445,15 @@ func layout_overlays() -> void:
 		_fit_label(_popup, 76 if _popup.text.length() <= 18 else 62, POPUP_MAX_W, Vector2(area.x * 0.5, area.y * 0.5 - 40.0), bounds, hard2, soft)
 
 
+## Ukryta głowa ma nieaktualne miejsce (sprzed zmian w kolumnie, np. pojawienia się
+## zleceń). Po pokazaniu kolumna układa się od razu, a komunikaty omijają głowę tam,
+## gdzie naprawdę stoi – już w tej samej klatce.
+func _on_head_shown() -> void:
+	if _head.visible and _head.get_parent() is Container and _head.get_parent().is_inside_tree():
+		_head.get_parent().notification(Container.NOTIFICATION_SORT_CHILDREN)
+	layout_overlays()
+
+
 ## Prostokąt kontrolki w układzie HUD (przed skalą i bez dryfu).
 func local_rect(c: Control) -> Rect2:
 	return _root.get_global_transform().affine_inverse() * c.get_global_rect()
@@ -648,6 +657,11 @@ func _build_top_right() -> void:
 	_head = TalkingHead.new()
 	_head.size_flags_horizontal = Control.SIZE_SHRINK_END
 	col.add_child(_head)
+	# Głowa pojawia się razem z komunikatem (np. nowy krok planu), a kontener ustawia ją
+	# dopiero pod koniec klatki: wtedy od razu przestawiamy komunikaty, żeby ani jednej
+	# klatki nie wisiały na jej oknie.
+	_head.item_rect_changed.connect(layout_overlays)
+	_head.visibility_changed.connect(_on_head_shown)
 
 
 ## Środek góry: wąski pasek stanu (podpowiedź źródła mocy i bieżące zadanie).
