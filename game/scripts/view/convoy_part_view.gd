@@ -60,6 +60,7 @@ func build(r: RaiderModel) -> void:
 		_:
 			_build_hitch()
 	_collect_hull(_body)
+	Palette.mark_actor(_body)
 	if _part != RaiderModel.Part.HITCH_FRONT and _part != RaiderModel.Part.HITCH_REAR:
 		_smoke = _make_smoke(Vector3(0, 2.2, 0), 70, Color(0.1, 0.09, 0.08, 0.5), 0.3)
 		_smoke.emitting = false

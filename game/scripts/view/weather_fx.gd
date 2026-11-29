@@ -52,6 +52,9 @@ var _time := 0.0
 var _flash_t := 0.0
 var _next_flash := 3.0
 var _rng := RandomNumberGenerator.new()
+var _vehicle: Node3D
+var _lamps := -1.0
+var _pulse := 0.0
 
 
 func setup(world: WorldEnvironment, sun: DirectionalLight3D) -> void:
@@ -82,6 +85,8 @@ func attach_headlights(vehicle: Node3D) -> void:
 	_headlight.spot_attenuation = 0.6
 	_headlight.shadow_enabled = true
 	_headlight.light_energy = 0.0
+	_vehicle = vehicle if vehicle.has_method("set_lamps") else null
+	_lamps = -1.0
 	vehicle.add_child(_headlight)
 	_headlight.position = Vector3(0, 1.3, -1.4)
 	_headlight.rotation = Vector3(deg_to_rad(-9.0), 0, 0)
@@ -149,13 +154,18 @@ func _apply(delta: float) -> void:
 		_headlight.light_energy = lights * 16.0
 		_headlight.visible = lights > 0.02
 		_fill.light_energy = lights * 1.6
+	if _vehicle != null and is_instance_valid(_vehicle) and absf(lights - _lamps) > 0.02:
+		_lamps = lights
+		_vehicle.call("set_lamps", lights)
 	_streaks.emitting = _storm > 0.05
 	# Ściana burzy na horyzoncie: widoczna w dzień, o zmierzchu ciemnieje.
 	_wall_mat.albedo_color = (look["fog_color"] as Color).lerp(Color(0.3, 0.13, 0.06), 0.75) * lerpf(1.0, 0.25, _time)
 	_tick_lightning(delta)
+	Palette.set_actor_rim(actor_rim_for(_time, _storm, _pulse), actor_rim_color(_time, _storm, _pulse))
 
 
 func _tick_lightning(delta: float) -> void:
+	_pulse = 0.0
 	if _storm < 0.4:
 		_flash.light_energy = 0.0
 		return
@@ -168,6 +178,7 @@ func _tick_lightning(delta: float) -> void:
 		# Dwa szybkie błyski.
 		var k := _flash_t / 0.45
 		var pulse := maxf(0.0, sin(k * PI * 2.0)) * (0.6 + 0.4 * k)
+		_pulse = pulse * _storm
 		_flash.light_energy = pulse * 3.2 * _storm
 		_env.fog_light_color = _env.fog_light_color.lerp(Color(0.75, 0.8, 0.95), pulse * 0.5)
 	else:
@@ -238,3 +249,22 @@ func _build_streaks() -> void:
 	streak.material = mat
 	_streaks.mesh = streak
 	add_child(_streaks)
+
+
+func _exit_tree() -> void:
+	# Materiały są współdzielone z garażem – po wyprawie obrys znika.
+	Palette.set_actor_rim(0.0, Color.WHITE)
+
+
+## Siła obrysu aktorów (pojazdy, ludzie): w dzień zero, nocą od księżyca i reflektorów,
+## w burzy od łuny iskier, a w chwili błyskawicy mocny błysk krawędzi. Tło zostaje ciemne.
+static func actor_rim_for(night: float, storm: float, flash: float) -> float:
+	return clampf(0.6 * storm + 0.4 * smoothstep(0.45, 1.0, night) + 1.3 * flash, 0.0, 1.8)
+
+
+## Kolor obrysu: księżyc chłodny, burza bursztynowa (łuna iskier), błyskawica biało-niebieska.
+static func actor_rim_color(night: float, storm: float, flash: float) -> Color:
+	var moon := Color(0.55, 0.72, 1.0)
+	var dust := Color(1.0, 0.62, 0.32)
+	var w := storm / maxf(storm + smoothstep(0.45, 1.0, night), 0.001)
+	return moon.lerp(dust, clampf(w, 0.0, 1.0)).lerp(Color(0.85, 0.9, 1.0), clampf(flash * 2.0, 0.0, 1.0))

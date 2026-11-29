@@ -17,6 +17,12 @@ uniform float metallic = 0.0;
 uniform vec4 emission : source_color = vec4(0.0, 0.0, 0.0, 1.0);
 uniform float emission_energy = 0.0;
 uniform float dune_amount = 0.0;        // > 0 tylko dla podłoża
+// Czytelność aktorów (pojazdy, ludzie) w burzy i w nocy: obrys od błyskawic i reflektorów.
+// actor = 1 ustawia węzeł (Palette.mark_actor), actor_rim i kolor – reżyser pogody dla
+// wszystkich materiałów naraz (Palette.set_actor_rim). Tło (skały, droga) zostaje ciemne.
+instance uniform float actor = 0.0;
+uniform float actor_rim = 0.0;
+uniform vec4 actor_rim_color : source_color = vec4(1.0, 0.7, 0.4, 1.0);
 
 varying vec3 v_pos;
 varying vec3 v_nrm;
@@ -73,4 +79,9 @@ void fragment() {
 	ROUGHNESS = roughness;
 	METALLIC = metallic;
 	EMISSION = emission.rgb * emission_energy;
+	if (actor > 0.0 && actor_rim > 0.0) {
+		float edge = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.2);
+		// Obrys na krawędziach plus lekkie podbicie własnego koloru (ludzie nie toną w mroku).
+		EMISSION += (actor_rim_color.rgb * edge * 1.6 + ALBEDO * 0.18) * actor_rim * actor;
+	}
 }

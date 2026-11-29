@@ -131,6 +131,7 @@ func build(variant: int, side: int) -> void:
 	puff.material = smoke_mat
 	_smoke.mesh = puff
 	add_child(_smoke)
+	Palette.mark_actor(_body)
 
 
 func sync(r: RaiderModel, player_d: float, delta: float) -> void:

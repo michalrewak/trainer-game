@@ -159,6 +159,16 @@ Zębatka (czerwona chusta z węzłem, gogle spawalnicze na czole, słuchawka), B
 Iskra (czerwony irokez, czerwone gogle, maska z filtrami, kolce na naramiennikach). Przy
 mówieniu rusza się szczęka i głowa, oczy mrugają.
 
+Czytelność (stan 2026-11-29): w burzy i nocą pojazd, załoga, wrogowie, konwoje i mieszkańcy
+dostają obrys krawędzi od świateł świata – bursztynowy od łuny iskier w burzy, chłodny od
+księżyca nocą, biało-niebieski w chwili błyskawicy – i lekkie podbicie własnych kolorów.
+Tło (skały, droga) zostaje ciemne, nie dochodzi żadne światło. Buggy ma czerwone lampy
+z tyłu i bursztynowe na klatce, które nocą i w burzy świecą mocniej. Mieszkańcy osady stoją
+tuż przy poboczu w większej skali, każdy w swoim rytmie: machają, wiwatują z podskokiem,
+wznoszą pięść, rozglądają się albo kołyszą z pochodnią; gdy pojazd jest blisko, wiwatują
+głośniej. Popiersia mają skórę ze zmarszczkami i porami (proceduralna mapa normalnych),
+Baron ma bruzdy na czole, bliznę na policzku i nos z grzbietem zamiast kulki.
+
 Do zrobienia: kampania nie steruje jeszcze porą dnia, ściana burzy na horyzoncie jest
 płaska.
 
