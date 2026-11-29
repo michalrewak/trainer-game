@@ -237,6 +237,25 @@ Szczegóły: [bridge/README.md](bridge/README.md).
    Po zakończeniu wyprawy gra wyłącza ERG (przy zamknięciu okna – próbuje przed wyjściem).
    Przy trenażerze RT też strzela.
 
+**Straż ERG** (`game/scripts/power/erg_guard.gd`) stoi między celem gry a komendą do trenażera
+(tylko trenażer – pad i autopilot bez zmian):
+
+- *Rampa:* zmiana celu między krokami planu (i starć, wyzwań) rozkłada się na ok. 2,5 s,
+  w górę i w dół; komendy idą najwyżej co 0,5 s, wyłączenie ERG – od razu. Plan się nie przesuwa.
+- *Ochrona przed spiralą:* kadencja < 50 obr/min przez 2 s (albo < 60 obr/min przy mocy
+  < 70% celu) – Zębatka zdejmuje opór do 55% celu (min. 50 W), przy zatrzymaniu (kadencja ~0
+  przez 1 s) do 40 W, żeby dało się ruszyć. Gdy kadencja wróci > 65 obr/min (albo przez 5 s
+  stale ≥ 55 obr/min), opór wraca płynnie do celu w ok. 6 s; nawrót w trakcie powrotu to nowy
+  epizod. Przez ok. 5 s po dużym skoku celu warunek „< 60 obr/min i < 70% celu” nie działa
+  (trenażer dogania rampę). W czasie ulgi HUD pokazuje „ULGA ERG N W”. Trenażer, który nie
+  podaje kadencji – ochrona wyłączona.
+- Cel planu, widełki w HUD i metryki (zgodność, NP, TSS) liczą się dalej względem planu
+  i z mocy z nóg. Czas z obniżonym oporem widać w podsumowaniu wyprawy („Ulga ERG”).
+- *Rytuał Progu (test FTP):* jedna ulga na stopniach jest „gratis” (chwilowe zachwianie),
+  a w czasie oddawania oporu moc poniżej celu nie liczy się jako porażka, jeśli kolarz
+  dowozi obniżony cel. Druga spirala bez minuty czystej jazdy w celu od poprzedniej kończy
+  test – jak pęknięcie bez straży; pojedyncze zachwiania daleko od limitu go nie kończą.
+
 Port: domyślnie 8765. Na tym komputerze **8765 zajmuje inny program** (CutLoop). Uruchom
 wtedy mostek z `--port 8766`, a grę z `-- --bridge-port=8766`; gra zapamięta port.
 

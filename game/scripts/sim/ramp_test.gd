@@ -22,6 +22,12 @@ const END_MARGIN_S := 2.0
 ## Symulowany ERG (pad, autopilot) „pęka” na tylu FTP – sam trzyma cel, więc bez sufitu
 ## test nigdy by się nie skończył porażką.
 const SIM_ERG_CAP := 1.35
+## Straż ERG (ErgGuard) może zdjąć opór po chwilowym zachwianiu kadencji – test biegnie dalej.
+## Druga spirala w krótkim odstępie (bez CLEAN_RESET_S czystej jazdy w celu pomiędzy) =
+## nogi powiedziały dość, test się kończy (inaczej ulga za ulgą ciągnęłaby test minutami ponad
+## realny limit). Pojedyncze zachwiania daleko od limitu (picie, wstanie z siodła) nie kończą testu.
+const FREE_ERG_RELIEFS := 1
+const CLEAN_RESET_S := 60.0
 
 var plan: WorkoutPlan
 var ftp_w := 200.0
@@ -31,8 +37,16 @@ var steps_done := 0
 ## Nowe FTP [W]; 0 = test za krótki, wynik nieważny.
 var result_ftp_w := 0.0
 
+## Ile razy straż ERG zdejmowała opór na stopniach testu.
+var erg_reliefs := 0
+## Ulgi od ostatniej minuty czystej jazdy w celu (to one decydują o „pęknięciu”).
+var erg_strikes := 0
+
 var _below_s := 0.0
 var _last_index := 0
+var _last_relief_episode := -1
+var _cracked := false
+var _clean_s := 0.0
 
 
 func _init(p_plan: WorkoutPlan, p_ftp_w: float) -> void:
@@ -42,7 +56,9 @@ func _init(p_plan: WorkoutPlan, p_ftp_w: float) -> void:
 
 ## Wołane co klatkę. Zwraca true w klatce, w której test właśnie się zakończył
 ## (plan jest już wtedy obcięty – wołający powinien skrócić wyprawę do długości planu).
-func step(delta: float, t: float, power_w: float, metrics: TrainingMetrics) -> bool:
+## hold = true, gdy straż ERG właśnie oddaje opór po spirali, a kolarz dowozi obniżony cel
+## (ErgGuard.excuses_shortfall): licznik porażki stoi w miejscu – ani nie rośnie, ani się nie zeruje.
+func step(delta: float, t: float, power_w: float, metrics: TrainingMetrics, hold: bool = false) -> bool:
 	if done or delta <= 0.0:
 		return false
 	var i := plan.step_index_at(t)
@@ -62,8 +78,15 @@ func step(delta: float, t: float, power_w: float, metrics: TrainingMetrics) -> b
 		_finish(t, metrics)
 		return true
 	var target := plan.target_watts_at(t, ftp_w)
-	_below_s = _below_s + delta if power_w < target * FAIL_RATIO else 0.0
-	if _below_s >= FAIL_S:
+	if power_w >= target * FAIL_RATIO:
+		_below_s = 0.0
+		if not hold:
+			_clean_s += delta
+			if _clean_s >= CLEAN_RESET_S:
+				erg_strikes = 0
+	elif not hold:
+		_below_s += delta
+	if _below_s >= FAIL_S or _cracked:
 		_finish(t, metrics)
 		return true
 	return false
@@ -72,6 +95,21 @@ func step(delta: float, t: float, power_w: float, metrics: TrainingMetrics) -> b
 ## Cel ERG na teście: prawdziwy trenażer dostaje cel planu, symulacja – najwyżej SIM_ERG_CAP × FTP.
 static func erg_target(target_w: float, p_ftp_w: float, real_resistance: bool) -> float:
 	return target_w if real_resistance else minf(target_w, p_ftp_w * SIM_ERG_CAP)
+
+
+## Straż ERG zdjęła opór (epizod o numerze `episode`; przejście ulga -> postój to ten sam
+## epizod). Liczy się tylko na stopniach testu, nie w rozgrzewce.
+func note_erg_relief(episode: int) -> void:
+	if done or _last_index <= 0 or episode == _last_relief_episode:
+		return
+	_last_relief_episode = episode
+	erg_reliefs += 1
+	if _clean_s >= CLEAN_RESET_S:
+		erg_strikes = 0
+	erg_strikes += 1
+	_clean_s = 0.0
+	if erg_strikes > FREE_ERG_RELIEFS:
+		_cracked = true
 
 
 func _finish(t: float, metrics: TrainingMetrics) -> void:

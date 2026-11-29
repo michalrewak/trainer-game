@@ -131,6 +131,9 @@ var _last_error := ""
 
 ## Cele zadane przez grę: -1 = ERG nigdy nie ustawiany.
 var _erg_target := -1
+## Straż ERG (ErgGuard) zdjęła opór: HUD mówi wtedy wprost, że wysyłany cel jest obniżoną
+## ulgą, a nie celem planu.
+var _erg_relief := false
 var _grade := 0.0
 var _grade_set := false
 
@@ -178,11 +181,15 @@ func get_label() -> String:
 	return "TRENAŻER"
 
 
+func set_erg_relief(relief: bool) -> void:
+	_erg_relief = relief
+
+
 func get_hint() -> String:
 	match get_status():
 		Status.ACTIVE:
 			if _erg_target > 0:
-				return "ERG %d W" % _erg_target
+				return ("ULGA ERG %d W" if _erg_relief else "ERG %d W") % _erg_target
 			if _bridge_state == BRIDGE_SIM:
 				return "SYMULATOR TRENAŻERA"
 			return ""
