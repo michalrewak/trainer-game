@@ -145,6 +145,21 @@ static func boss_name(id: String) -> String:
 	return str(DEFS[id]["boss"])
 
 
+## Imię bossa danej sesji – z tytułu sesji („Twierdza Barona: 2×20 na progu” → „Twierdza Barona”).
+## Każda machina ma własne imię; boss kampanii (boss_name) zostaje, gdy tytuł nie ma dwukropka.
+static func session_boss_name(id: String, index: int) -> String:
+	if not DEFS.has(id):
+		return ""
+	var s := session(id, index)
+	if s.is_empty():
+		return boss_name(id)
+	var title := str(s["title"])
+	var colon := title.find(":")
+	if colon > 0:
+		return title.substr(0, colon).strip_edges()
+	return boss_name(id)
+
+
 static func session_count(id: String) -> int:
 	return (DEFS[id]["sessions"] as Array).size()
 
