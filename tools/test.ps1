@@ -53,6 +53,16 @@ Step "Test dymny (konwój)" @("--headless", "--path", $game, "--", "--autostart"
 # Plan 20 min z interwałami: starcia mają się odbyć (konwoje przejęte jazdą w widełkach planu).
 Step "Test dymny (plan ze starciami)" @("--headless", "--path", $game, "--", "--autostart", "--autopilot", "--plan=res://plans/szybki_test_20min.json", "--time-scale=20", "--quit-on-finish", "--save=user://smoke_starcia_$tag.json", "--settings=user://smoke_settings_$tag.json") "Starcia z planu: [1-9]\d* z [1-9]\d* \(konwoje [^:]*: [1-9]"
 
+# start.ps1 na sucho (nic nie uruchamia): skrypt startowy się parsuje i składa polecenie gry z mostkiem.
+Write-Host ""
+Write-Host "=== Skrypt startowy (start.ps1 -Sim -DryRun) ===" -ForegroundColor Cyan
+$startLines = & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot "start.ps1") -Sim -DryRun 2>&1 | ForEach-Object { "$_" }
+$startCode = $LASTEXITCODE
+$startLines | Write-Host
+if ($startCode -ne 0 -or -not ($startLines | Where-Object { $_ -match "gra: .*--trainer --bridge-port=\d+" })) {
+    $failed += "Skrypt startowy"; Write-Host "BŁĄD ($startCode)" -ForegroundColor Red
+} else { Write-Host "OK" -ForegroundColor Green }
+
 Write-Host ""
 if ($failed.Count -gt 0) {
     Write-Host ("NIEUDANE: " + ($failed -join ", ")) -ForegroundColor Red

@@ -44,7 +44,23 @@ trzeba się zgodzić (Ustawienia systemowe → Prywatność i ochrona → Blueto
 
 ## Uruchomienie
 
-Wszystkie polecenia z katalogu `bridge`. Na macOS zamiast `.\.venv\Scripts\python` pisz
+Najprościej (Windows, z głównego katalogu repo) – mostek i gra jednym poleceniem:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\start.ps1 -Trainer   # prawdziwe Suito
+powershell -ExecutionPolicy Bypass -File tools\start.ps1 -Sim       # symulator, bez sprzętu
+powershell -ExecutionPolicy Bypass -File tools\start.ps1 -Sim -DryRun   # tylko pokaż polecenia
+```
+
+Skrypt szuka Pythona z zależnościami w `bridge\.venv` (także w głównym checkoucie, gdy grasz
+z worktree) i w przenośnym `.tools\python-3.12`; gdy ich brak, prosi o `bridge\setup.ps1`
+(sam niczego nie pobiera). Wybiera pierwszy wolny port z 8765, 8766, 8767 (na tym komputerze
+8765 zajmuje CutLoop), otwiera mostek w osobnym oknie z podglądem, czeka do 20 s, aż port
+nasłuchuje, uruchamia grę z `--trainer --bridge-port=<port>` i po zamknięciu gry zatrzymuje
+mostek (także po Ctrl+C w oknie skryptu). Gdy mostek od razu się zamknie, skrypt wypisze
+polecenie do ręcznego uruchomienia, żeby zobaczyć błąd.
+
+Ręcznie – wszystkie polecenia z katalogu `bridge`. Na macOS zamiast `.\.venv\Scripts\python` pisz
 `.venv/bin/python`.
 
 ```powershell
