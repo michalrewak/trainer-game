@@ -276,6 +276,16 @@ static func counts_for_records(summary: Dictionary) -> bool:
 	return bool(summary.get("sets_records", str(summary.get("source", "pad")) != "auto"))
 
 
+## Nowe FTP z Rytuału Progu, które wolno zapisać w ustawieniach; 0 = FTP bez zmian.
+## Tylko z trenażera: pad i autopilot to symulacja mocy, a FTP jest jedno dla wszystkich
+## źródeł i liczy z niego cele ERG na prawdziwym trenażerze.
+static func ramp_ftp_result(summary: Dictionary) -> float:
+	var w := float(summary.get("new_ftp_w", 0.0))
+	if w <= 0.0 or not counts_for_records(summary) or str(summary.get("source", "")) != "trainer":
+		return 0.0
+	return w
+
+
 ## Czy wyprawa o tym identyfikatorze jest już w historii.
 func has_run(run_id: String) -> bool:
 	if run_id == "":

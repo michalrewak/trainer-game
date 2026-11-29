@@ -36,9 +36,17 @@ func _ready() -> void:
 	if not bool(s.get("saved", true)):
 		col.add_child(UiStyle.label("Uwaga: nie udało się zapisać postępu!", 40, Palette.UI_BAD, HORIZONTAL_ALIGNMENT_CENTER))
 
-	var again := UiStyle.button("NASTĘPNA SESJA" if s.get("campaign") is Dictionary else "JESZCZE RAZ (%s)" % _minutes_label(App.selected_minutes), 560)
+	var campaign_done := s.get("campaign") is Dictionary and bool(App.campaign_session().get("finished", false))
+	var again_text := "JESZCZE RAZ (%s)" % _minutes_label(App.selected_minutes)
+	if s.get("campaign") is Dictionary:
+		again_text = "KAMPANIA OD NOWA" if campaign_done else "NASTĘPNA SESJA"
+	var again := UiStyle.button(again_text, 560)
 	again.custom_minimum_size.y = 84
-	again.pressed.connect(func() -> void: App.start_run(App.selected_minutes))
+	again.pressed.connect(func() -> void:
+		# Po ukończonej kampanii start od sesji 1 (jak w garażu), nie powtórka testu FTP.
+		if s.get("campaign") is Dictionary:
+			App.prepare_campaign_start()
+		App.start_run(App.selected_minutes))
 	var menu := UiStyle.button("GARAŻ", 360)
 	menu.custom_minimum_size.y = 84
 	menu.pressed.connect(func() -> void: App.go_to_start())
@@ -76,7 +84,9 @@ func _training_panel(s: Dictionary) -> Control:
 			else:
 				col.add_child(UiStyle.label("%s uciekł ranny: %d%% obrażeń. Trzymaj widełki w natarciach." % [str(c.get("boss", "")), int(c.get("boss_damage_pct", 0))], 26, Palette.UI_ACCENT))
 	if s.has("new_ftp_w"):
-		if int(s["new_ftp_w"]) > 0:
+		if int(s["new_ftp_w"]) > 0 and not bool(s.get("ftp_applied", true)):
+			col.add_child(UiStyle.label("Wynik rytuału %d W z symulacji mocy – FTP bez zmian (liczy się tylko trenażer)." % int(s["new_ftp_w"]), 26, Palette.UI_ACCENT))
+		elif int(s["new_ftp_w"]) > 0:
 			var rank := Lore.rank(float(s["new_ftp_w"]))
 			col.add_child(UiStyle.label("★ NOWE FTP: %d W (było %d W)  ·  ranga: %s" % [int(s["new_ftp_w"]), int(s.get("old_ftp_w", 0)), str(rank["name"]).to_upper()], 32, GOLD))
 		else:

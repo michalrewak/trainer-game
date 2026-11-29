@@ -32,10 +32,11 @@ func _ready() -> void:
 	progress.load_data()
 	if progress.load_notice() != "":
 		storage_notices.append(progress.load_notice())
-	_recover_checkpoint()
 	if options.settings_path != "":
 		settings_path = options.settings_path
 	settings = _load_settings(settings_path)
+	# Po wczytaniu ustawień: odzyskany Rytuał Progu ustawia w nich nowe FTP.
+	_recover_checkpoint()
 	if options.bridge_port > 0 and int(settings.get("bridge_port", 0)) != options.bridge_port:
 		# --bridge-port jest zapamiętywany od razu, nie dopiero przy następnym zapisie ustawień.
 		settings["bridge_port"] = options.bridge_port
@@ -239,10 +240,13 @@ func selected_plan() -> WorkoutPlan:
 		# Bez pamięci podręcznej: test FTP obcina swój plan w trakcie jazdy.
 		var session := campaign_session()
 		return CampaignCatalog.plan(str(session["id"]), int(session["index"]), bool(session["short"]))
-	if not _plan_cache.has(selected_plan_path):
+	# Klucz z FTP: plan w watach bez pola "ftp" przelicza się na ułamki bieżącym FTP,
+	# więc po zmianie FTP trzeba go wczytać od nowa (inaczej 200 W z pliku to np. 250 W).
+	var key := "%s@%d" % [selected_plan_path, roundi(ftp_w())]
+	if not _plan_cache.has(key):
 		var res: Dictionary = WorkoutLoader.load_file(selected_plan_path, ftp_w())
-		_plan_cache[selected_plan_path] = res.get("plan")
-	return _plan_cache[selected_plan_path]
+		_plan_cache[key] = res.get("plan")
+	return _plan_cache[key]
 
 
 func run_seed() -> int:
@@ -328,11 +332,10 @@ func finish_run(summary: Dictionary) -> void:
 	active_run = null
 	last_total_before = progress.total_scrap()
 	var saved := _store_run(summary)
-	# Rytuał Progu: nowe FTP z testu (autopilot nie zmienia ustawień gracza).
-	if int(summary.get("new_ftp_w", 0)) > 0 and ProgressStore.counts_for_records(summary):
-		set_ftp_w(float(summary["new_ftp_w"]))
+	var ftp_applied := _apply_ramp_ftp(summary)
 	last_summary = summary.duplicate()
 	last_summary["saved"] = saved
+	last_summary["ftp_applied"] = ftp_applied
 	print("Wyprawa zapisana=%s: %s" % [saved, JSON.stringify(summary)])
 	if options.quit_on_finish:
 		get_tree().quit(0 if saved else 2)
@@ -349,7 +352,31 @@ func go_to_start() -> void:
 ## Wyprawa przerwana zamknięciem okna: zapis bez ekranu podsumowania.
 func save_interrupted_run(summary: Dictionary) -> bool:
 	active_run = null
-	return _store_run(summary)
+	var saved := _store_run(summary)
+	# Zamknięcie okna w trakcie schłodzenia nie kasuje wyniku testu FTP.
+	_apply_ramp_ftp(summary)
+	return saved
+
+
+## Rytuał Progu: nowe FTP z testu (tylko z trenażera – patrz ProgressStore.ramp_ftp_result).
+func _apply_ramp_ftp(summary: Dictionary) -> bool:
+	var w := ProgressStore.ramp_ftp_result(summary)
+	if w <= 0.0:
+		return false
+	set_ftp_w(w)
+	return true
+
+
+## Start sesji kampanii (garaż, „NASTĘPNA SESJA”): ukończona kampania zaczyna się od nowa,
+## zamiast powtarzać ostatnią sesję (Rytuał Progu). Wybór kampanii zostaje zapamiętany.
+func prepare_campaign_start() -> void:
+	var session := campaign_session()
+	if session.is_empty():
+		return
+	if bool(session["finished"]):
+		progress.restart_campaign(str(session["id"]))
+	progress.set_campaign_active(str(session["id"]))
+	progress.save_data()
 
 
 ## Dopisuje wyprawę i zapisuje plik. Checkpoint znika dopiero po udanym zapisie – gdy zapis
@@ -456,11 +483,14 @@ func clear_checkpoint() -> void:
 ## Wyprawa przerwana awarią: dopisujemy jej złom do magazynu przy następnym starcie.
 ## Wyprawa, która zdążyła się zapisać (ten sam run_id w historii), nie liczy się drugi raz.
 func _recover_checkpoint() -> void:
-	recover_checkpoint_into(progress, _checkpoint_path())
+	var recovered := {}
+	if recover_checkpoint_into(progress, _checkpoint_path(), recovered):
+		_apply_ramp_ftp(recovered)
 
 
-## Zwraca true, gdy wyprawa z checkpointu została dopisana i zapisana.
-static func recover_checkpoint_into(store: ProgressStore, checkpoint_path: String) -> bool:
+## Zwraca true, gdy wyprawa z checkpointu została dopisana i zapisana; jej podsumowanie
+## trafia wtedy do out (np. wynik Rytuału Progu).
+static func recover_checkpoint_into(store: ProgressStore, checkpoint_path: String, out: Dictionary = {}) -> bool:
 	var res := SafeJsonFile.read(checkpoint_path)
 	var s: Dictionary = res["data"]
 	if s.is_empty():
@@ -476,6 +506,7 @@ static func recover_checkpoint_into(store: ProgressStore, checkpoint_path: Strin
 	if not store.save_data():
 		return false  # checkpoint zostaje – spróbujemy przy następnym starcie
 	SafeJsonFile.remove(checkpoint_path)
+	out.merge(s, true)
 	print("Odzyskano przerwaną wyprawę: +%d złomu" % int(s.get("scrap", 0)))
 	return true
 
