@@ -19,12 +19,44 @@ func test_queue_shows_one_and_keeps_order_by_priority() -> void:
 	assert_eq(q.text(), "A", "przerwanie dopiero po krótkim pokazie")
 	q.tick(0.3)
 	assert_eq(q.text(), "C", "ważny przerywa zwykły")
-	for i in 30:
+	var order: Array[String] = ["C"]
+	for i in 80:
 		q.tick(0.1)
-	assert_eq(q.text(), "B", "zwykły nie przepadł")
-	for i in 30:
-		q.tick(0.1)
+		if q.is_showing() and q.text() != order[order.size() - 1]:
+			order.append(q.text())
+	assert_eq(order, ["C", "A", "B"] as Array[String], "przerwany wraca przed czekającym, zwykły nie przepadł")
 	assert_false(q.is_showing(), "po czasie kolejka pusta")
+
+
+func test_urgent_short_message_preempts_and_is_not_lost() -> void:
+	# Jak w HUD: duże komunikaty, „ATAK Z LEWEJ!” z jawnym wysokim priorytetem.
+	var q := HudMessageQueue.new()
+	q.max_waiting = 2
+	q.min_show_s = [1.2, 2.0, 2.5]
+	q.push("PLĄDRUJ!", Color.WHITE, 2.5, HudMessageQueue.Priority.NORMAL)
+	q.tick(0.1)
+	q.push("ATAK Z LEWEJ!", Color.WHITE, 1.2, HudMessageQueue.Priority.IMPORTANT)
+	q.tick(0.3)
+	assert_eq(q.text(), "ATAK Z LEWEJ!", "pilny wchodzi od razu")
+	for i in 13:
+		q.tick(0.1)
+	assert_eq(q.text(), "PLĄDRUJ!", "przerwany wraca po pilnym")
+	# Krótki ważny za długim ważnym czeka, ale się nie przedawnia.
+	var q2 := HudMessageQueue.new()
+	q2.min_show_s = [1.2, 2.0, 2.5]
+	q2.push("NATARCIE 1 z 3", Color.WHITE, 4.0, HudMessageQueue.Priority.IMPORTANT)
+	q2.push("ATAK Z PRAWEJ!", Color.WHITE, 1.2, HudMessageQueue.Priority.IMPORTANT)
+	for i in 26:
+		q2.tick(0.1)
+	assert_eq(q2.text(), "ATAK Z PRAWEJ!", "po minimalnym pokazie poprzedniego")
+
+
+func test_soft_rects_snap_outward_to_grid() -> void:
+	var a := HudLayout.snap_out(Rect2(40, 70, 601, 180))
+	var b := HudLayout.snap_out(Rect2(40, 70, 611, 183))
+	assert_eq(a, Rect2(32, 64, 640, 192), "rozszerzony na zewnątrz do 32 px")
+	assert_eq(a, b, "drobna zmiana szerokości panelu – ten sam prostokąt")
+	assert_eq(HudLayout.snap_out(Rect2()), Rect2(), "pusty bez zmian")
 
 
 func test_queue_merges_repeats_with_counter() -> void:

@@ -102,6 +102,17 @@ static func find_free(size: Vector2, preferred: Vector2, bounds: Rect2, obstacle
 	return _search(clamp_into(Rect2(preferred - size * 0.5, size), bounds), bounds, obstacles, gap)
 
 
+## Prostokąt rozszerzony na zewnątrz do siatki grid px. Panel, który co klatkę zmienia
+## szerokość o kilka pikseli (metry, procent sworznia), daje wtedy ten sam prostokąt –
+## komunikat obok niego nie drga.
+static func snap_out(r: Rect2, grid: float = 32.0) -> Rect2:
+	if grid <= 0.0 or r.size.x <= 0.0 or r.size.y <= 0.0:
+		return r
+	var p := Vector2(floorf(r.position.x / grid), floorf(r.position.y / grid)) * grid
+	var e := Vector2(ceilf(r.end.x / grid), ceilf(r.end.y / grid)) * grid
+	return Rect2(p, e - p)
+
+
 static func is_free(r: Rect2, obstacles: Array[Rect2]) -> bool:
 	for o in obstacles:
 		if o.size.x > 0.0 and o.size.y > 0.0 and r.intersects(o):

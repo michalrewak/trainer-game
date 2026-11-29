@@ -24,6 +24,8 @@ const MESSAGE_MAX_W := 1240.0
 const POPUP_MAX_W := 1100.0
 ## Margines komunikatów od krawędzi obszaru HUD.
 const EDGE_PX := 24.0
+## Siatka, do której rozszerzane są prostokąty paneli omijanych przez komunikaty.
+const SOFT_GRID_PX := 32.0
 
 ## Skala HUD; ujemna = z ustawień App (garaż albo --hud-scale).
 var hud_scale := -1.0
@@ -431,7 +433,7 @@ func layout_overlays() -> void:
 	var soft: Array[Rect2] = []
 	for c: Control in [_time_plate, _convoy_box, _workout_box, _scrap_panel, _fuel_value, _contract_box, _status_box, _dashboard, _scout_card]:
 		if c != null and c.is_visible_in_tree():
-			soft.append(local_rect(c))
+			soft.append(HudLayout.snap_out(local_rect(c), SOFT_GRID_PX))
 	var msg := Rect2()
 	if _message.visible:
 		msg = _fit_label(_message, 58, MESSAGE_MAX_W, Vector2(area.x * 0.5, area.y * 0.5 - 150.0), bounds, hard, soft)
@@ -463,12 +465,20 @@ func head_rect() -> Rect2:
 ## Rozmiar i miejsce komunikatu. Gdy przy pełnej czcionce nie ma wolnego miejsca (np. HUD
 ## 130% w treningu ze starciem), napis maleje; bez wyjścia omija już tylko głowę.
 func _fit_label(l: Label, base_font: int, max_w: float, center: Vector2, bounds: Rect2, hard: Array[Rect2], soft: Array[Rect2]) -> Rect2:
-	var key := hash([l.text, base_font, hard, soft, bounds])
-	if int(_layout_keys.get(l.get_instance_id(), 0)) == key:
-		return Rect2(l.position, l.size)
-	_layout_keys[l.get_instance_id()] = key
+	var key := hash([l.text, base_font, hard, bounds, soft.size()])
+	var soft_key := hash(soft)
+	var id := l.get_instance_id()
+	var prev: Dictionary = _layout_keys.get(id, {})
 	var all: Array[Rect2] = hard.duplicate()
 	all.append_array(soft)
+	if int(prev.get("key", 0)) == key:
+		# Histereza: zmieniły się tylko panele miękkie, a komunikat nadal nic nie
+		# zasłania – zostaje na miejscu (bez przeskoków przy zmianie szerokości panelu).
+		var cur := Rect2(l.position, l.size)
+		if int(prev.get("soft", 0)) == soft_key or (bounds.encloses(cur) and HudLayout.is_free(cur, all)):
+			prev["soft"] = soft_key
+			return cur
+	_layout_keys[id] = {"key": key, "soft": soft_key}
 	var font := l.get_theme_font("font")
 	l.custom_minimum_size = Vector2.ZERO
 	for k in [1.0, 0.8, 0.64]:
@@ -496,7 +506,7 @@ func _apply_density() -> void:
 	_next_label.visible = not _compact
 	_profile.custom_minimum_size = Vector2(560, 40 if _compact else 64)
 	_convoy_diagram.custom_minimum_size = Vector2(560, 170) if _compact else Vector2(640, 180)
-	_convoy_title.add_theme_font_size_override("font_size", 22 if _compact else 28)
+	_convoy_title.add_theme_font_size_override("font_size", 26 if _compact else 28)
 	_convoy_title.add_theme_color_override("font_color", Palette.UI_DIM if _compact else Palette.UI_ACCENT)
 	_convoy_status.add_theme_font_size_override("font_size", 32 if _compact else 30)
 
