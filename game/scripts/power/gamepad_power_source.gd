@@ -32,6 +32,8 @@ var _warned_unknown := false
 var _erg_active := false
 var _pre_erg_locked := false
 var _pre_erg_watts := 0.0
+## Tylko testy bez sprzętu: udaje podłączony, rozpoznany pad (zdarzenia wstrzykuje test).
+var simulated_pad := false
 
 
 func update(delta: float) -> void:
@@ -107,6 +109,8 @@ static func band(raw: float) -> float:
 
 
 func _read_trigger_raw() -> float:
+	if simulated_pad:
+		return Input.get_action_raw_strength(ACTION_TRIGGER)
 	var pads := Input.get_connected_joypads()
 	if pads.is_empty():
 		return 0.0
