@@ -92,6 +92,11 @@ func step(delta: float, t: float, power_w: float, metrics: TrainingMetrics, hold
 	return false
 
 
+## Czy źródło to prawdziwy opór i prawdziwe nogi (trenażer, nie symulator mostka ani pad).
+static func real_resistance(power: PowerSource) -> bool:
+	return power.supports_resistance_control() and power.sets_records()
+
+
 ## Cel ERG na teście: prawdziwy trenażer dostaje cel planu, symulacja – najwyżej SIM_ERG_CAP × FTP.
 static func erg_target(target_w: float, p_ftp_w: float, real_resistance: bool) -> float:
 	return target_w if real_resistance else minf(target_w, p_ftp_w * SIM_ERG_CAP)

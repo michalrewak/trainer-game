@@ -76,7 +76,7 @@ func _training_panel(s: Dictionary) -> Control:
 	if camp is Dictionary:
 		var c: Dictionary = camp
 		col.add_child(UiStyle.section("KAMPANIA"))
-		var counted := bool(s.get("completed", false))
+		var counted := ProgressStore.campaign_session_counts(s)
 		col.add_child(UiStyle.label("%s  ·  sesja %d/%d: %s%s" % [str(c.get("name", "")), int(c.get("index", 0)) + 1, int(c.get("sessions", 0)), str(c.get("title", "")), "" if counted else "  (przerwana – nie zaliczona)"], 28, Palette.UI_TEXT))
 		if int(c.get("kind", 0)) == CampaignCatalog.Kind.BOSS:
 			if bool(c.get("boss_defeated", false)):
