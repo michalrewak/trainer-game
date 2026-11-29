@@ -16,6 +16,12 @@ const FAIL_S := 8.0
 const MIN_STEPS := 4
 const FTP_FACTOR := 0.75
 const COOLDOWN_S := 180.0
+## Ostatni stopień przejechany do końca: test kończy się tyle sekund przed końcem planu,
+## żeby wyprawa zdążyła się wydłużyć o schłodzenie (inaczej kończy się razem z planem).
+const END_MARGIN_S := 2.0
+## Symulowany ERG (pad, autopilot) „pęka” na tylu FTP – sam trzyma cel, więc bez sufitu
+## test nigdy by się nie skończył porażką.
+const SIM_ERG_CAP := 1.35
 
 var plan: WorkoutPlan
 var ftp_w := 200.0
@@ -50,12 +56,22 @@ func step(delta: float, t: float, power_w: float, metrics: TrainingMetrics) -> b
 		_last_index = i
 		steps_done = i - 1
 		step_reached.emit(i, roundf(plan.target_watts_at(t, ftp_w)))
+	if i == plan.step_count() - 1 and t >= plan.total_duration_s() - END_MARGIN_S:
+		# Ostatni stopień ukończony bez porażki.
+		steps_done = i
+		_finish(t, metrics)
+		return true
 	var target := plan.target_watts_at(t, ftp_w)
 	_below_s = _below_s + delta if power_w < target * FAIL_RATIO else 0.0
 	if _below_s >= FAIL_S:
 		_finish(t, metrics)
 		return true
 	return false
+
+
+## Cel ERG na teście: prawdziwy trenażer dostaje cel planu, symulacja – najwyżej SIM_ERG_CAP × FTP.
+static func erg_target(target_w: float, p_ftp_w: float, real_resistance: bool) -> float:
+	return target_w if real_resistance else minf(target_w, p_ftp_w * SIM_ERG_CAP)
 
 
 func _finish(t: float, metrics: TrainingMetrics) -> void:

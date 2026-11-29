@@ -107,6 +107,7 @@ dla tego pada (inaczej pad udaje mysz).
   łup). Nie trzeba kierować ani strzelać – trening jest realizowany w 100%. Ostatnia sesja
   to **Rytuał Progu**: test narastający (co minutę +7,5% FTP), który kończy się sam, gdy
   nie utrzymasz stopnia; nowe FTP = 75% najlepszej minuty i od razu zmienia rangę.
+  FTP zmienia tylko test na trenażerze – na padzie wynik jest pokazany, ale FTP zostaje.
 - **Napady i zwiad**: ok. 500 m przed zjazdem karta zwiadu pokazuje łup, obronę i koszt
   wysiłku liczony od FTP. Zjazd na skrajny pas = napad: podjazd pod ostrzałem z wież, brama
   (rozstrzelana, wyważona taranem albo sforsowana), plądrowanie, a potem dowiezienie łupu

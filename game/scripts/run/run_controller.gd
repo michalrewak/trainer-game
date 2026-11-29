@@ -214,18 +214,9 @@ func _ride(delta: float) -> void:
 		power.set_erg_target(autopilot.convoy_power_w(sim, App.ftp_w()))
 	var p := power.get_power_watts()
 	sim.combat.target_power_w = _current_target_w()
-	if workout != null:
-		sim.combat.target_low_tol = TargetBand.WORKOUT_TOL
-		sim.combat.target_high_tol = TargetBand.WORKOUT_TOL
-	elif sim.convoys.is_active():
-		sim.combat.target_low_tol = sim.convoys.band_low()
-		sim.combat.target_high_tol = sim.convoys.band_high()
-	elif sim.challenges.is_active() or sim.raids.is_raiding():
-		sim.combat.target_low_tol = TargetBand.CHALLENGE_TOL
-		sim.combat.target_high_tol = TargetBand.CHALLENGE_TOL
-	else:
-		sim.combat.target_low_tol = TargetBand.FREE_RIDE_LOW
-		sim.combat.target_high_tol = TargetBand.FREE_RIDE_HIGH
+	var tols := band_tolerances(sim, workout != null, workout.target_w(sim.expedition.elapsed_s) if workout != null else 0.0)
+	sim.combat.target_low_tol = tols.x
+	sim.combat.target_high_tol = tols.y
 	sim.step(delta, p)
 	if workout != null:
 		_tick_workout(delta, p)
@@ -298,6 +289,18 @@ func _update_views(delta: float, power_w: float) -> void:
 	hud.update_combat(sim.combat, power_w, sim.lanes.x_m, delta)
 
 
+## Widełki celu (dolna, górna tolerancja) w tej klatce. Krok planu bez celu (jazda swobodna)
+## dostaje luźne widełki jazdy swobodnej – gra nie narzuca celu, którego plan nie ma.
+static func band_tolerances(s: RunSimulation, in_workout: bool, plan_target_w: float) -> Vector2:
+	if in_workout and plan_target_w > 0.0:
+		return Vector2(TargetBand.WORKOUT_TOL, TargetBand.WORKOUT_TOL)
+	if s.convoys.is_active():
+		return Vector2(s.convoys.band_low(), s.convoys.band_high())
+	if s.challenges.is_active() or s.raids.is_raiding():
+		return Vector2(TargetBand.CHALLENGE_TOL, TargetBand.CHALLENGE_TOL)
+	return Vector2(TargetBand.FREE_RIDE_LOW, TargetBand.FREE_RIDE_HIGH)
+
+
 ## Moc docelowa w tej chwili: krok planu, wyzwanie trybu wolnego albo spokojne tempo (65% FTP).
 func _current_target_w() -> float:
 	if workout != null:
@@ -350,13 +353,14 @@ func _on_workout_step(index: int, step: WorkoutStep) -> void:
 	sim.set_safe_zone(hard or _plan_safe())
 	weather.set_storm(0.85 if hard or App.time_mode() == "storm" else 0.0)
 	var erg_w := workout.target_w(t)
-	if autopilot != null and ramp != null:
-		# Autopilot na teście FTP "pęka" przy 135% FTP, żeby rytuał miał koniec.
-		erg_w = minf(erg_w, App.ftp_w() * 1.35)
+	if ramp != null:
+		# Symulowany ERG (pad, autopilot) na teście FTP "pęka" przy 135% FTP, żeby rytuał miał koniec.
+		erg_w = RampTest.erg_target(erg_w, App.ftp_w(), autopilot == null and power.supports_resistance_control())
 	power.set_erg_target(erg_w)
 	_erg_refresh = 0.0
 	var title := "INTERWAŁ – BURZA PIASKOWA" if hard else step.display_label().to_upper()
-	hud.show_message("%s\n%s · %s" % [title, TargetBand.range_text(workout.target_w(t), workout.tol, workout.tol), WorkoutStep.format_duration(step.duration_s)], 3.0)
+	var band_text := TargetBand.range_text(workout.target_w(t), workout.tol, workout.tol) if workout.target_w(t) > 0.0 else "bez celu mocy"
+	hud.show_message("%s\n%s · %s" % [title, band_text, WorkoutStep.format_duration(step.duration_s)], 3.0)
 
 
 func _tick_workout(delta: float, power_w: float) -> void:
@@ -434,7 +438,11 @@ func _on_ramp_finished() -> void:
 	sim.expedition.duration_s = maxf(t + 1.0, workout.plan.total_duration_s())
 	hud.set_workout(workout.blocks(), workout.plan.name)
 	power.set_erg_target(workout.target_w(t))
-	if ramp.result_ftp_w > 0.0:
+	var counts := ProgressStore.ramp_ftp_result({"new_ftp_w": ramp.result_ftp_w, "source": power.get_record_tag(), "sets_records": power.sets_records()}) > 0.0
+	if ramp.result_ftp_w > 0.0 and not counts:
+		# Symulacja mocy (pad, autopilot) nie mówi nic o nogach – FTP gracza zostaje.
+		hud.show_message("RYTUAŁ ZAKOŃCZONY\nWynik %d W z symulacji – FTP liczy się tylko z trenażera" % roundi(ramp.result_ftp_w), 6.0)
+	elif ramp.result_ftp_w > 0.0:
 		sfx.play("fanfare")
 		var rank := Lore.rank(ramp.result_ftp_w)
 		hud.show_message("RYTUAŁ ZAKOŃCZONY\nNowe FTP: %d W (było %d W)  ·  ranga: %s" % [roundi(ramp.result_ftp_w), roundi(App.ftp_w()), str(rank["name"]).to_upper()], 6.0)
