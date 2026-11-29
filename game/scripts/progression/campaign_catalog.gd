@@ -27,6 +27,8 @@ const PRZELECZ := "przelecz"
 ## Kolejność kampanii w garażu (przycisk „Sesja” przełącza je po kolei, w kółko).
 const ORDER: Array[String] = [BAZA, PROG, KUZNIA, PRZELECZ]
 const SESSIONS_PER_WEEK := 3
+## Przeciwnik finału każdej kampanii (scena twierdzy, view/fortress_view.gd).
+const FORTRESS_NAME := "Twierdza Barona"
 
 ## Test narastający: start od tylu FTP, co minutę o tyle więcej, najwyżej tyle stopni.
 const RAMP_START := 0.5
@@ -57,7 +59,7 @@ const DEFS := {
 			["Wytrzymałość 55", "wu5 50@67 cd5", Kind.RIDE, "Odwozisz uwolnionych do osady. Długo i równo.", "Wytrzymałość 36", "wu4 28@67 cd4"],
 			["Słodki punkt 2×12", "wu10 2x(12@90 r5) cd8", Kind.RIDE, "Pierwszy raz tuż pod progiem. Tu rośnie FTP.", "Słodki punkt 2×9", "wu6 2x(9@90 r4) cd4"],
 			["Tempo z przyspieszeniami 3×9", "wu8 3x(8@80 1@100 r4) cd6", Kind.RIDE, "Tempo, a na końcu każdego odcinka minuta na progu.", "Tempo z przyspieszeniami 2×9", "wu6 2x(8@80 1@100 r3) cd4"],
-			["Brama Twierdzy: słodki punkt 3×12", "wu10 3x(12@90 r5) cd8", Kind.BOSS, "Brama twierdzy Barona. Trzy natarcia tuż pod progiem.", "Brama Twierdzy: słodki punkt 3×7", "wu6 3x(7@90 r3) cd4"],
+			["Brama Twierdzy: słodki punkt 3×12", "wu10 3x(12@90 r5) cd8", Kind.BOSS, "Pierwszy szturm na twierdzę Barona. Trzy natarcia tuż pod progiem – działko bije w bramę.", "Brama Twierdzy: słodki punkt 3×7", "wu6 3x(7@90 r3) cd4"],
 			["Rozruch przed rytuałem", OPENERS, Kind.RIDE, "Lekko, trzy krótkie przebudzenia nóg. Jutro rytuał.", "Rozruch przed rytuałem", OPENERS_SHORT],
 			["Rytuał Progu", "", Kind.TEST, TEST_STORY, "Rytuał Progu", ""],
 		],
@@ -76,7 +78,7 @@ const DEFS := {
 			["Nad i pod progiem 3×12", "wu10 3x(4x(2@95 1@105) r5) cd8", Kind.RIDE, "Dwie minuty pod progiem, minuta nad. Uczysz się jechać, gdy piecze.", "Nad i pod progiem 2×9", "wu6 2x(3x(2@95 1@105) r4) cd4"],
 			["Wytrzymałość 50", EASY_50, Kind.RIDE, "Długi kurs z łupem z Walca. Lekko.", "Wytrzymałość 32", EASY_SHORT],
 			["Słodki punkt 2×20", "wu10 2x(20@90 r5) cd8", Kind.RIDE, "Długie odcinki pod progiem. Próba generalna przed twierdzą.", "Słodki punkt 1×22", "wu6 22@90 cd4"],
-			["Twierdza Barona: 2×20 na progu", "wu10 2x(20@98 r8) cd6", Kind.BOSS, "Klasyka: dwa długie natarcia na progu. Tyle trzeba, żeby wyważyć bramę.", "Twierdza Barona: 2×10 na progu", "wu6 2x(10@98 r5) cd4"],
+			["Twierdza Barona: 2×20 na progu", "wu10 2x(20@98 r8) cd6", Kind.BOSS, "Klasyka: dwa długie natarcia na progu. Tyle trzeba, żeby wyważyć bramę twierdzy Barona.", "Twierdza Barona: 2×10 na progu", "wu6 2x(10@98 r5) cd4"],
 			["Rozruch przed rytuałem", OPENERS, Kind.RIDE, "Lekko, trzy krótkie przebudzenia nóg. Jutro rytuał.", "Rozruch przed rytuałem", OPENERS_SHORT],
 			["Rytuał Progu", "", Kind.TEST, TEST_STORY, "Rytuał Progu", ""],
 		],
@@ -95,7 +97,7 @@ const DEFS := {
 			["Seiler 4×8", "wu12 4x(8@105 r2) cd8", Kind.RIDE, "Długie odcinki tuż nad progiem. Najwięcej czasu przy pułapie.", "Seiler 3×6", "wu8 3x(6@105 r2) cd4"],
 			["Wytrzymałość 45", EASY_45, Kind.RIDE, "Lekki kurs. Piec ma ostygnąć.", "Wytrzymałość 32", EASY_SHORT],
 			["Pułap 6×3", "wu12 6x(3@115 r3) cd8", Kind.RIDE, "Trzyminutowe odcinki, o jeden więcej niż na początku.", "Pułap 5×3", "wu8 5x(3@115 r2) cd4"],
-			["Kuźnia w ogniu: 5×5", "wu12 5x(5@108 r3) cd8", Kind.BOSS, "Serce kuźni Barona. Wytrzymaj wszystkie natarcia i piec gaśnie na dobre.", "Kuźnia w ogniu: 3×5", "wu8 3x(5@108 r3) cd4"],
+			["Kuźnia w ogniu: 5×5", "wu12 5x(5@108 r3) cd8", Kind.BOSS, "Kuźnia Barona bije w sercu jego twierdzy. Pięć szturmów na mury – wytrzymaj wszystkie, a piec zgaśnie na dobre.", "Kuźnia w ogniu: 3×5", "wu8 3x(5@108 r3) cd4"],
 			["Rozruch przed rytuałem", OPENERS, Kind.RIDE, "Lekko, trzy krótkie przebudzenia nóg. Jutro rytuał.", "Rozruch przed rytuałem", OPENERS_SHORT],
 			["Rytuał Progu", "", Kind.TEST, TEST_STORY, "Rytuał Progu", ""],
 		],
@@ -116,7 +118,7 @@ const DEFS := {
 			["Nad i pod progiem 3×9", "wu10 3x(3x(2@95 1@105) r5) cd8", Kind.RIDE, "Na grani wiatr szarpie pojazdem: dwie minuty pod progiem, minuta nad. Jedziesz, choć stok nagle się podnosi.", "Nad i pod progiem 2×9", "wu6 2x(3x(2@95 1@105) r4) cd4"],
 			["Wytrzymałość 45", EASY_45, Kind.RIDE, "Nocleg w starym schronie drogowców, rano lekki kurs. Nad szczytami już błyska.", "Wytrzymałość 32", EASY_SHORT],
 			["Wspinaczka 4×8 na progu", "wu10 4x(8@100 r4) cd8", Kind.RIDE, "Najdłuższy podjazd przełęczy. Cztery odcinki na progu, kadencja jak pod ścianą, ok. 65–75 obrotów, tułów spokojny. Trening liczy moc, nie obroty.", "Wspinaczka 3×6 na progu", "wu6 3x(6@100 r3) cd4"],
-			["Szczyt Iskier: 2×20 pod progiem", "wu10 2x(20@92 r6) cd8", Kind.BOSS, "Na szczycie szaleje burza iskrowa, a w niej Taran osłania karawanę. Dwa długie natarcia pod progiem – burza naładuje kondensatory.", "Szczyt Iskier: 2×11 pod progiem", "wu6 2x(11@92 r4) cd4"],
+			["Szczyt Iskier: 2×20 pod progiem", "wu10 2x(20@92 r6) cd8", Kind.BOSS, "Na szczycie przełęczy Baron zamknął się w twierdzy, iskry z jej kominów widać z doliny. Dwa długie szturmy pod progiem – działko bije w mury, aż brama padnie.", "Szczyt Iskier: 2×11 pod progiem", "wu6 2x(11@92 r4) cd4"],
 			["Rozruch przed rytuałem", OPENERS, Kind.RIDE, "Zjazd z przełęczy do osady z łupem Barona. Lekko, trzy krótkie przebudzenia nóg. Jutro rytuał.", "Rozruch przed rytuałem", OPENERS_SHORT],
 			["Rytuał Progu", "", Kind.TEST, TEST_STORY, "Rytuał Progu", ""],
 		],
@@ -147,9 +149,13 @@ static func boss_name(id: String) -> String:
 
 ## Imię bossa danej sesji – z tytułu sesji („Twierdza Barona: 2×20 na progu” → „Twierdza Barona”).
 ## Każda machina ma własne imię; boss kampanii (boss_name) zostaje, gdy tytuł nie ma dwukropka.
+## Finał kampanii to zawsze szturm na twierdzę (FortressView) – na ekranie widać mury, nie machinę,
+## więc pasek bossa i garaż mówią FORTRESS_NAME niezależnie od tytułu sesji.
 static func session_boss_name(id: String, index: int) -> String:
 	if not DEFS.has(id):
 		return ""
+	if is_finale(id, index):
+		return FORTRESS_NAME
 	var s := session(id, index)
 	if s.is_empty():
 		return boss_name(id)

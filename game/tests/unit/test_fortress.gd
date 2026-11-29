@@ -28,6 +28,33 @@ func test_finale_is_the_last_boss_before_the_ftp_test() -> void:
 	assert_eq(CampaignCatalog.finale_index("nie_ma"), -1)
 
 
+func test_finale_texts_match_the_fortress_on_screen() -> void:
+	# W finale gracz widzi twierdzę Barona (bez burzy i bez machiny): opis, imię na pasku
+	# i kwestie postaci nie mogą obiecywać innego przeciwnika ani burzy iskrowej.
+	var machines: Array[String] = ["Taran", "Walec", "Młot", "Karawana", "burza", "Burza", "kondensator"]
+	for id: String in CampaignCatalog.ORDER:
+		var f := CampaignCatalog.finale_index(id)
+		assert_eq(CampaignCatalog.session_boss_name(id, f), CampaignCatalog.FORTRESS_NAME, "%s: na pasku twierdza" % id)
+		for short: bool in [false, true]:
+			var story := str(CampaignCatalog.session(id, f, short)["story"])
+			assert_true(story.contains("twierdz"), "%s: opis finału mówi o twierdzy: %s" % [id, story])
+			for word in machines:
+				assert_false(story.contains(word), "%s: opis finału wspomina „%s”: %s" % [id, word, story])
+		var first := -1
+		for i in f:
+			if int(CampaignCatalog.session(id, i)["kind"]) == CampaignCatalog.Kind.BOSS:
+				first = i
+		assert_true(CampaignCatalog.session_boss_name(id, first) != CampaignCatalog.FORTRESS_NAME, "%s: pierwszy boss to machina" % id)
+	var chatter := Chatter.new()
+	for event: String in ["fortress_start", "fortress_round", "fortress_rest", "fortress_burning", "fortress_fallen", "fortress_enter", "fortress_standing"]:
+		var lines: Array = Chatter.LINES[event]
+		assert_true(lines.size() > 0, "kwestie %s" % event)
+		for l: Array in lines:
+			for word in machines:
+				assert_false(str(l[1]).contains(word), "%s: kwestia wspomina „%s”" % [event, word])
+		assert_false(chatter.line(event).is_empty(), "%s: jest co powiedzieć" % event)
+
+
 func test_finale_plan_is_the_same_workout() -> void:
 	# Otoczka finału niczego nie dokłada: plan to dokładnie opis z katalogu.
 	var p := CampaignCatalog.plan(CampaignCatalog.PROG, 9)
