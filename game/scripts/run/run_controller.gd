@@ -418,8 +418,6 @@ func _setup_campaign() -> void:
 			if finale:
 				fortress_view = FortressView.new()
 				add_child(fortress_view)
-				# Wjazd przez zdobytą twierdzę: bez wraków na zwalonej bramie.
-				sim.arrival.clear_before_m = FortressView.BEFORE_GATE_M + 25.0
 				fortress_view.burning_started.connect(func() -> void: _say("fortress_burning", 2))
 			boss.round_started.connect(func(index: int) -> void:
 				sfx.play("warn")
@@ -439,6 +437,8 @@ func _setup_campaign() -> void:
 				sfx.play("boom", 0.7)
 				sfx.play("fanfare")
 				if finale:
+					# Wjazd przez zdobytą twierdzę: bez wraków na zwalonej bramie (tylko po zwycięstwie).
+					sim.arrival.clear_before_m = FortressView.BEFORE_GATE_M + 25.0
 					# Ślad w logu dla przebiegów testowych: kiedy padła brama.
 					print("Twierdza Barona: brama padła w %.0f s wyprawy" % sim.expedition.elapsed_s)
 					hud.show_message("BRAMA TWIERDZY PADŁA!\n+%d złomu  ·  +%d paliwa  ·  +%d do załogi" % [BossFight.REWARD_SCRAP, BossFight.REWARD_FUEL, BossFight.REWARD_CREW], 5.0)

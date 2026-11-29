@@ -8,7 +8,11 @@ extends Node3D
 ## wiwatują na placu i murach; wjazd do osady prowadzi przez zdobytą twierdzę. Niedobity
 ## boss = twierdza stoi nadpalona i zostaje za osadą.
 ## Tylko widok: plan, ERG i metryki nie zależą od niego. Proste bryły, materiały z palety
-## (wspólne), bez świateł – ogień to materiał świecący.
+## (wspólne), bez świateł – ogień to materiał świecący i nie gaśnie we mgle.
+## Kadr: kamera patrzy z góry, więc wszystko wyższe niż kamera (8,5 m) wypada nad
+## horyzontem, a ten leży tuż pod paskiem HUD bossa. Dlatego twierdza stoi blisko (100–150 m,
+## w natarciu podjeżdża najbliżej), a ogniska palą się na murach i korpusach wież – w pasie
+## kadru pod paskiem HUD, nie na szczytach.
 
 ## Połowa twierdzy w ogniu (do komentarza postaci).
 signal burning_started
@@ -21,13 +25,32 @@ const FIRE_SLOTS := 10
 const COLLAPSE_SLOTS := 6
 const COLLAPSE_FROM := 0.15
 ## Odległość twierdzy przed pojazdem: na początku sesji i pod koniec (zanim widać osadę).
-## Na horyzoncie jest powiększona, żeby było ją widać zza mgły.
-const HORIZON_START_M := 280.0
-const HORIZON_END_M := 215.0
-const HORIZON_SCALE := 1.4
+const HORIZON_START_M := 150.0
+const HORIZON_END_M := 125.0
+## W natarciu (szturm) twierdza podjeżdża tak blisko: mury i pożary pod paskiem HUD bossa.
+const ASSAULT_M := 100.0
+## Z taką prędkością [m/s] twierdza podchodzi przy szturmie i cofa się po nim.
+const APPROACH_MPS := 6.0
+## Dopasowanie do wzniesień (fit_distance): korona murów z płomieniami, położenie kamery
+## (ChaseCamera: wysokość, odsunięcie) i największy kąt korony nad kamerą, przy którym
+## jest jeszcze pod paskiem HUD bossa. Bliżej niż FIT_MIN_M twierdza nie podchodzi.
+const WALL_TOP_M := 13.0
+const CAM_HEIGHT_M := 8.5
+const CAM_BACK_M := 9.5
+const FIT_ELEV_DEG := 2.0
+const FIT_MIN_M := 75.0
+## Przypięta do świata (przed osadą albo za nią): skok celu wygasa z tą stałą czasu,
+## ale nie szybciej niż MAX_SHIFT_MPS.
+const SETTLE_S := 3.0
+const MAX_SHIFT_MPS := 30.0
 ## Tyle sekund przed końcem zdobyta twierdza zaczyna się zbliżać naprawdę (wjazd przez nią).
 const FINAL_S := 240.0
 const MIN_SPEED := 3.0
+## Średnia prędkość do przewidywania osady (stała czasu [s]) – chwilowe przyspieszenie nie
+## oddala zdobytej twierdzy.
+const SPEED_AVG_S := 20.0
+## Cienie rzuca dopiero z bliska (wjazd przez bramę); z daleka szkoda na nie klatek.
+const SHADOW_M := 60.0
 ## Zdobyta: brama twierdzy stoi tyle metrów przed bramą osady (wjazd prowadzi przez nią).
 const BEFORE_GATE_M := 90.0
 ## Niezdobyta: stoi co najmniej tyle metrów za bramą osady.
@@ -36,12 +59,20 @@ const GATE_HALF := 7.6
 const COLLAPSE_TIME_S := 1.8
 const GATE_FALL_S := 1.4
 
+const FIRE_SHADER := preload("res://shaders/world_fire.gdshader")
+## Wysokość tablicy SMALEC nad bramą.
+const SIGN_Y := 13.4
+const SIGN_Z := 2.4
+
 const RED := Color("b8322a")
 const FREED := Color("1f8a82")
 
 var _rel := HORIZON_START_M
-var _offset := 0.0
+var _last_d := 0.0
+var _speed_avg := 0.0
 var _placed := false
+var _shadows := false
+var _casters: Array[GeometryInstance3D] = []
 var _time := 0.0
 var _fires: Array[Node3D] = []
 var _fire_age: Array[float] = []
@@ -56,6 +87,8 @@ var _flag_pivots: Array[Node3D] = []
 var _smoke: Array[Node3D] = []
 var _gate: Node3D
 var _gate_t := 0.0
+## Napis nie jest wyginany przez shader trasy – kod przesuwa go razem z murami.
+var _sign: Label3D
 var _freed: Array[Node3D] = []
 var _defeated := false
 var _burning_told := false
@@ -91,20 +124,24 @@ static func stage(hp: float, defeated: bool) -> Stage:
 	return Stage.INTACT
 
 
-## Odległość twierdzy na horyzoncie: przybliża się z postępem sesji (0..1).
-static func horizon_m(progress: float) -> float:
-	return lerpf(HORIZON_START_M, HORIZON_END_M, clampf(progress, 0.0, 1.0))
+## Odległość twierdzy przed pojazdem, gdy towarzyszy mu na horyzoncie: przybliża się
+## z postępem sesji (0..1), a w natarciu (szturm) podjeżdża na ASSAULT_M.
+static func horizon_m(progress: float, assault: bool = false) -> float:
+	var r := lerpf(HORIZON_START_M, HORIZON_END_M, clampf(progress, 0.0, 1.0))
+	return minf(r, ASSAULT_M) if assault else r
 
 
 ## Docelowa odległość przed pojazdem. gate_rel: odległość bramy osady (ujemna = nie widać);
-## est_gate_rel: przewidywana odległość osady z prędkości i pozostałego czasu (ujemna = brak).
-## Zdobyta twierdza staje przed osadą (wjazd przez nią) i zbliża się z prędkością pojazdu,
-## gdy przewidywana osada podejdzie bliżej niż horyzont; niezdobyta zostaje za osadą.
-static func target_rel_m(progress: float, gate_rel: float, defeated: bool, est_gate_rel: float = -1.0) -> float:
-	var r := horizon_m(progress)
+## est_gate_rel: przewidywana odległość osady ze średniej prędkości i pozostałego czasu
+## (ujemna = brak). Zdobyta twierdza towarzyszy pojazdowi, aż osada (widoczna albo
+## przewidywana) podejdzie tak blisko, że twierdza musi stanąć przed nią – wtedy stoi
+## w świecie i wjazd prowadzi przez nią; niezdobyta zostaje za osadą. horizon >= 0 zastępuje
+## odległość na horyzoncie (np. dopasowaną do wzniesień).
+static func target_rel_m(progress: float, gate_rel: float, defeated: bool, est_gate_rel: float = -1.0, assault: bool = false, horizon: float = -1.0) -> float:
+	var r := horizon if horizon >= 0.0 else horizon_m(progress, assault and not defeated)
 	if defeated:
 		if gate_rel >= 0.0:
-			return gate_rel - BEFORE_GATE_M
+			return minf(r, gate_rel - BEFORE_GATE_M)
 		if est_gate_rel >= 0.0:
 			return minf(r, est_gate_rel - BEFORE_GATE_M)
 		return r
@@ -113,9 +150,38 @@ static func target_rel_m(progress: float, gate_rel: float, defeated: bool, est_g
 	return maxf(r, gate_rel + BEHIND_GATE_M)
 
 
-## Powiększenie na horyzoncie, zanikające przy podjeździe (z bliska skala 1).
-static func scale_for(rel: float) -> float:
-	return lerpf(1.0, HORIZON_SCALE, clampf((rel - 120.0) / (HORIZON_END_M - 120.0), 0.0, 1.0))
+## Wzniesienia trasy (wyginane w shaderze) unoszą wszystko, co stoi na podjeździe, pod
+## pasek HUD. Odległość na horyzoncie (do r) wybieramy tak, żeby korona murów z pożarami
+## była jak najniżej w kadrze: najdalej, gdzie jej kąt nad kamerą nie przekracza
+## FIT_ELEV_DEG, a gdy nigdzie się nie da (długi podjazd) – tam, gdzie kąt jest najmniejszy.
+static func fit_distance(course: CourseProfile, track_d: float, r: float) -> float:
+	if course == null or r <= FIT_MIN_M:
+		return r
+	var best := r
+	var best_elev := INF
+	var d := r
+	while d >= FIT_MIN_M - 0.01:
+		var oy := course.visual_offset(track_d, d).y
+		var elev := rad_to_deg(atan2(oy + WALL_TOP_M - CAM_HEIGHT_M, d + CAM_BACK_M))
+		if elev <= FIT_ELEV_DEG:
+			return d
+		if elev < best_elev - 0.05:
+			best_elev = elev
+			best = d
+		d -= 5.0
+	return best
+
+
+## Jeden krok położenia. rel: obecna odległość, moved: ile metrów pojazd przejechał w tym
+## kroku, r: odległość na horyzoncie (towarzyszy pojazdowi). Cel różny od r jest przypięty
+## do świata: twierdza jedzie razem z podłożem (rel - moved), a wygasa tylko skok celu.
+## Na horyzoncie zmiana odległości (szturm, odwrót) idzie ze stałą prędkością, bez skoków.
+static func step_rel(rel: float, moved: float, target: float, r: float, delta: float) -> float:
+	if absf(target - r) > 0.01:
+		var err := (rel - moved) - target
+		var shift := minf(absf(err) * (1.0 - exp(-delta / SETTLE_S)), MAX_SHIFT_MPS * delta)
+		return target + move_toward(err, 0.0, shift)
+	return move_toward(rel, target, APPROACH_MPS * delta)
 
 
 # --- Widok -------------------------------------------------------------------------
@@ -129,22 +195,34 @@ func sync(sim: RunSimulation, boss: BossFight, delta: float) -> void:
 	_time += delta
 	var e := sim.expedition
 	var progress := e.elapsed_s / maxf(e.duration_s, 1.0)
-	var gate_rel := sim.arrival.gate_d - sim.vehicle.distance_m if sim.arrival.is_visible() else -1.0
+	var d := sim.vehicle.distance_m
+	var gate_rel := sim.arrival.gate_d - d if sim.arrival.is_visible() else -1.0
+	if not _placed:
+		_speed_avg = sim.vehicle.speed_mps
+		_last_d = d
+	_speed_avg = lerpf(_speed_avg, sim.vehicle.speed_mps, 1.0 - exp(-delta / SPEED_AVG_S))
 	var est := -1.0
 	if e.time_left_s() < FINAL_S:
-		est = maxf(sim.vehicle.speed_mps, MIN_SPEED) * e.time_left_s()
-	var target := target_rel_m(progress, gate_rel, boss.defeated, est)
-	# Zmiana celu (pojawia się osada) przechodzi płynnie: różnica wygasa, ruch świata zostaje.
+		est = maxf(_speed_avg, MIN_SPEED) * e.time_left_s()
+	var assault := boss.in_round() and not boss.defeated
+	# Towarzysząc pojazdowi, odległość dopasowuje się do wzniesień (widać mury i pożary).
+	var r := fit_distance(sim.course, d, horizon_m(progress, assault))
+	var target := target_rel_m(progress, gate_rel, boss.defeated, est, assault, r)
 	if not _placed:
 		_placed = true
-		_offset = 0.0
+		_rel = target
 	else:
-		_offset = (_rel - target) if absf(_rel - target) > 0.01 else 0.0
-		_offset *= exp(-delta / 3.0)
-	_rel = target + _offset
+		_rel = step_rel(_rel, d - _last_d, target, r, delta)
+	_last_d = d
 	position.z = -_rel
-	scale = Vector3.ONE * scale_for(_rel)
 	visible = _rel > -80.0
+	var off := sim.course.visual_offset(d, _rel - SIGN_Z)
+	_sign.position = Vector3(off.x, SIGN_Y + off.y, SIGN_Z)
+	var near := _rel < SHADOW_M
+	if near != _shadows:
+		_shadows = near
+		for g in _casters:
+			g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if near else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	apply_damage(boss.hp, boss.defeated)
 	_animate(delta)
 
@@ -162,8 +240,7 @@ func apply_damage(hp: float, defeated: bool) -> void:
 		burning_started.emit()
 	if defeated and not _defeated:
 		_defeated = true
-		for p in _freed:
-			p.visible = true
+		_spawn_freed()
 		var flag_mat := Palette.mat(FREED, 0.9)
 		for f in _flags:
 			f.material_override = flag_mat
@@ -230,6 +307,16 @@ func _unit(material: Material, pos: Vector3, size: Vector3, rot: Vector3 = Vecto
 	return LowPoly.mesh_instance(_box, material, pos, size, rot)
 
 
+## Ogień świeci i nie ginie we mgle (z drogi ma być widać, że twierdza płonie); shader
+## wygina go razem z trasą jak mury.
+static func _fire_material(color: Color, energy: float) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = FIRE_SHADER
+	m.set_shader_parameter("color", color)
+	m.set_shader_parameter("energy", energy)
+	return m
+
+
 ## Brama w z = 0, gracz nadjeżdża od +Z, plac twierdzy za bramą (-Z).
 func _build() -> void:
 	var wall := Palette.mat(Color("4e4038"), 0.9, 0.2)
@@ -241,19 +328,23 @@ func _build() -> void:
 	var soot := Palette.mat(Color("181412"), 0.95)
 	var smoke := Palette.mat(Color("3a3430"), 0.95)
 	var forge := Palette.glow(Color("ff7a2a"), 2.6)
-	var fire_a := Palette.glow(Color("ff6a1a"), 4.2)
-	var fire_b := Palette.glow(Color("ffd060"), 5.0)
+	var fire_a := _fire_material(Color("ff6a1a"), 2.2)
+	var fire_b := _fire_material(Color("ffd060"), 2.6)
 
+	# Nieruchome bryły (mury, blanki, kolce, korpusy wież) to jedna siatka: jedno wywołanie
+	# rysowania na materiał zamiast setek.
+	var kit := MeshKit.new()
 	# Mury ze złomu: nieregularne płyty, blanki i kolce, od bramy w głąb pustyni.
 	for s: float in [-1.0, 1.0]:
 		for k in 9:
 			var x := s * (GATE_HALF + 4.6 + k * 4.4)
 			var h := 9.0 + (k % 3) * 1.3
-			add_child(LowPoly.box(Vector3(4.6, h, 3.2), wall if k % 2 == 0 else rust, Vector3(x, h * 0.5, -0.2 * (k % 2)), Vector3(0, 0, 0.03 * (k % 3 - 1))))
-			add_child(LowPoly.box(Vector3(4.9, 0.5, 0.4), rust_l, Vector3(x, h * 0.62, 1.7)))
+			kit.use(wall if k % 2 == 0 else rust).box(Vector3(4.6, h, 3.2), MeshKit.xf(Vector3(x, h * 0.5, -0.2 * (k % 2)), Vector3(0, 0, 0.03 * (k % 3 - 1))))
+			kit.use(rust_l).box(Vector3(4.9, 0.5, 0.4), MeshKit.xf(Vector3(x, h * 0.62, 1.7)))
+			kit.use(rust)
 			for b in 2:
-				add_child(LowPoly.box(Vector3(1.1, 1.2, 1.0), rust, Vector3(x - 1.2 + b * 2.4, h + 0.6, 1.0)))
-			add_child(LowPoly.box(Vector3(0.18, 2.2, 0.18), steel, Vector3(x + 0.4, h * 0.35, 2.0), Vector3(0.9, 0, 0)))
+				kit.box(Vector3(1.1, 1.2, 1.0), MeshKit.xf(Vector3(x - 1.2 + b * 2.4, h + 0.6, 1.0)))
+			kit.use(steel).box(Vector3(0.18, 2.2, 0.18), MeshKit.xf(Vector3(x + 0.4, h * 0.35, 2.0), Vector3(0.9, 0, 0)))
 	# Wieże: dwie przy bramie i dwie skrajne. Szczyt (z kołem galery i flagą) może runąć.
 	var towers := [[-GATE_HALF - 2.6, 17.0, 5.2], [GATE_HALF + 2.6, 17.0, 5.2], [-30.0, 14.0, 4.4], [30.0, 14.0, 4.4]]
 	var tops: Array[Node3D] = []
@@ -262,8 +353,8 @@ func _build() -> void:
 		var h: float = towers[i][1]
 		var w: float = towers[i][2]
 		var s := signf(x)
-		add_child(LowPoly.box(Vector3(w, h, w), wall if i % 2 == 0 else rust, Vector3(x, h * 0.5, 0.4)))
-		add_child(LowPoly.box(Vector3(w + 0.3, 0.6, w + 0.3), dark, Vector3(x, h * 0.55, 0.4)))
+		kit.use(wall if i % 2 == 0 else rust).box(Vector3(w, h, w), MeshKit.xf(Vector3(x, h * 0.5, 0.4)))
+		kit.use(dark).box(Vector3(w + 0.3, 0.6, w + 0.3), MeshKit.xf(Vector3(x, h * 0.55, 0.4)))
 		var top := Node3D.new()
 		top.position = Vector3(x, h, 0.4)
 		add_child(top)
@@ -288,6 +379,9 @@ func _build() -> void:
 		_flag_pivots.append(pivot)
 		_flags.append(cloth)
 		tops.append(top)
+	var walls := MeshInstance3D.new()
+	walls.mesh = kit.commit()
+	add_child(walls)
 	# Kominy kuźni za murem: dym leci zawsze, żar u wylotu.
 	var chimneys: Array[Node3D] = []
 	for cx: float in [-19.0, 17.0]:
@@ -322,38 +416,60 @@ func _build() -> void:
 	for k in 6:
 		_gate.add_child(LowPoly.box(Vector3(0.25, 1.6, 0.25), steel, Vector3(-GATE_HALF + 1.2 + k * 2.6, 10.6, 0)))
 	# Godło Barona nad bramą: czerwona tablica z napisem (stoi na wieżach, nie nad drogą).
-	var sign_board := Label3D.new()
-	sign_board.text = "SMALEC"
-	sign_board.font_size = 320
-	sign_board.outline_size = 48
-	sign_board.modulate = Color("ff6a55")
-	sign_board.pixel_size = 0.012
-	sign_board.position = Vector3(0, 13.4, 2.4)
-	add_child(sign_board)
-	# Ogniska pożaru: kolejność od dołu murów ku wieżom (widać je z daleka).
+	_sign = Label3D.new()
+	_sign.text = "SMALEC"
+	_sign.font_size = 320
+	_sign.outline_size = 48
+	_sign.modulate = Color("ff6a55")
+	_sign.pixel_size = 0.012
+	_sign.position = Vector3(0, SIGN_Y, SIGN_Z)
+	add_child(_sign)
+	# Ogniska pożaru: na koronie murów i na frontach korpusów wież, od bramy na boki – nisko,
+	# żeby z drogi było je widać pod paskiem HUD (szczyty wież chowają się za nim).
 	var spots: Array[Vector3] = [
-		Vector3(-13.0, 9.6, 1.6), Vector3(14.5, 10.4, 1.6), Vector3(-30.0, 14.6, 2.6), Vector3(24.0, 9.8, 1.6),
-		Vector3(-21.5, 11.0, 1.6), Vector3(30.0, 14.6, 2.6), Vector3(-10.2, 17.6, 3.0), Vector3(10.2, 17.6, 3.0),
-		Vector3(-36.0, 10.0, 1.6), Vector3(36.0, 10.0, 1.6),
+		Vector3(-13.0, 9.6, 1.8), Vector3(14.5, 10.4, 1.8), Vector3(-30.0, 8.6, 2.9), Vector3(24.0, 9.8, 1.8),
+		Vector3(-21.5, 11.0, 1.8), Vector3(30.0, 8.6, 2.9), Vector3(-10.2, 10.2, 3.3), Vector3(10.2, 10.2, 3.3),
+		Vector3(-36.0, 10.0, 1.8), Vector3(36.0, 10.0, 1.8),
 	]
 	for i in FIRE_SLOTS:
 		var f := Node3D.new()
 		f.position = spots[i]
-		f.add_child(_unit(fire_a, Vector3(0, 1.4, 0), Vector3(2.6, 3.4, 2.6), Vector3(0, 0.6, 0)))
-		f.add_child(_unit(fire_b, Vector3(0.3, 1.0, 0.5), Vector3(1.5, 2.2, 1.5), Vector3(0, 1.1, 0)))
-		f.add_child(_unit(soot, Vector3(0, -0.3, 0.1), Vector3(3.4, 0.6, 2.6)))
-		for p in 2:
-			var puff := _unit(smoke, Vector3(0.4 * p, 3.8, 0), Vector3.ONE * 1.4, Vector3(0.5 * p, 0.9, 0))
-			puff.set_meta("y0", 3.4)
-			puff.set_meta("size", 1.0)
+		f.add_child(_unit(fire_a, Vector3(0, 2.0, 0), Vector3(4.0, 5.2, 3.0), Vector3(0, 0.6, 0)))
+		f.add_child(_unit(fire_b, Vector3(0.4, 1.4, 0.7), Vector3(2.4, 3.4, 2.0), Vector3(0, 1.1, 0)))
+		f.add_child(_unit(soot, Vector3(0, -0.4, 0.1), Vector3(4.6, 0.8, 3.0)))
+		for p in 3:
+			var puff := _unit(smoke, Vector3(0.6 * p - 0.6, 5.4, 0), Vector3.ONE * 2.0, Vector3(0.5 * p, 0.9, 0))
+			puff.set_meta("y0", 5.0)
+			puff.set_meta("size", 1.3)
 			f.add_child(puff)
 			_smoke.append(puff)
 		f.visible = false
 		add_child(f)
 		_fires.append(f)
 		_fire_age.append(0.0)
-	# Uwolnieni pedalarze: szpaler przy drodze przed bramą i na placu oraz na murach.
-	# Pokazują się, gdy brama padnie.
+	# Z daleka twierdza nie rzuca cieni (włączają się przy wjeździe, SHADOW_M).
+	_collect_casters(self)
+
+
+## Zbiera bryły potomków do przełączania cieni (SHADOW_M).
+func _collect_casters(node: Node) -> void:
+	for c in node.get_children():
+		_track_caster(c)
+		_collect_casters(c)
+
+
+func _track_caster(node: Node) -> void:
+	if node is GeometryInstance3D:
+		var g := node as GeometryInstance3D
+		g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if _shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_casters.append(g)
+
+
+## Uwolnieni pedalarze: szpaler przy drodze przed bramą i na placu oraz na murach.
+## Powstają dopiero, gdy brama padnie (wcześniej szkoda na nich klatek).
+func _spawn_freed() -> void:
+	if not _freed.is_empty():
+		return
 	for i in 18:
 		var s := -1.0 if i % 2 == 0 else 1.0
 		var person := HumanFactory.standing(HumanFactory.slave_look(i))
@@ -365,6 +481,7 @@ func _build() -> void:
 		person.set_meta("y0", pos.y)
 		# Twarzą do drogi i do nadjeżdżającego.
 		person.rotation.y = PI if on_wall else s * (PI * 0.5 + 0.4)
-		person.visible = false
 		add_child(person)
 		_freed.append(person)
+		_track_caster(person)
+		_collect_casters(person)

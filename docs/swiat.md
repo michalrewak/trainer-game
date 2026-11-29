@@ -276,7 +276,7 @@ z filaru 6 (sesje z bossem i Rytuał Progu – nie).
 Finał (2026-11-29): drugi boss kampanii (ostatni przed Rytuałem Progu, rozpoznawany
 w CampaignCatalog.finale_index) to szturm na twierdzę Barona (FortressView): mury ze złomu,
 wieże z kołami galer pedałowych, kominy kuźni i czerwone flagi Tłustych stoją na horyzoncie
-i przybliżają się z postępem sesji. Każde natarcie to szturm – obrażenia bossa widać jako
+i przybliżają się z postępem sesji (w natarciu twierdza podjeżdża najbliżej, a jej odległość dopasowuje się do wzniesień, żeby mury i pożary były pod paskiem HUD). Każde natarcie to szturm – obrażenia bossa widać jako
 kolejne pożary, a od 15% obrażeń walą się szczyty wież i kominy. Rozbity boss: brama pada
 na drogę jak most, koła galer stają, flagi zmieniają barwy na nasze, a wjazd do osady
 prowadzi przez zdobytą twierdzę obok wiwatujących pedalarzy. Niedobity: twierdza stoi

@@ -55,6 +55,29 @@ func curvature_at(distance_m: float) -> float:
 	return (lateral_at(distance_m + 2.0) - 2.0 * lateral_at(distance_m) + lateral_at(distance_m - 2.0)) / 4.0
 
 
+## Wzniesienia na obrazie są przesadzone – musi zgadzać się z HILL_EXAG w bend.gdshaderinc.
+const HILL_EXAG := 2.5
+
+
+## Wysokość osi trasy [m] (całka nachylenia) tak, jak liczy ją bend.gdshaderinc, bez
+## przesady obrazu. Do elementów, których nie wygina shader (np. Label3D).
+func height_at(distance_m: float) -> float:
+	var h := 0.0
+	for i in WAVES.size():
+		var wave: Array = WAVES[i]
+		h += float(wave[1]) * float(wave[0]) * cos(distance_m / float(wave[0]) * TAU + _phases[i])
+	return -smoothstep(FLAT_START_M, FLAT_START_M + BLEND_M, distance_m) * amplitude * h / TAU
+
+
+## Przesunięcie obrazu (x, y) punktu `ahead` metrów przed pojazdem – to samo co
+## bend_offset w shaderze (bez dodatkowego nachylenia podjazdu z wyzwania).
+func visual_offset(track_d: float, ahead: float) -> Vector2:
+	var heading := lateral_at(track_d + 0.5) - lateral_at(track_d - 0.5)
+	var ox := lateral_at(track_d + ahead) - lateral_at(track_d) - heading * ahead
+	var oy := HILL_EXAG * (height_at(track_d + ahead) - height_at(track_d))
+	return Vector2(ox, oy)
+
+
 ## Parametry dla shadera wyginającego świat.
 func hill_phases() -> Vector3:
 	return Vector3(_phases[0], _phases[1], _phases[2])
