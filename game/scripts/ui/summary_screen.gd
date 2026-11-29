@@ -146,6 +146,8 @@ func _run_panel(s: Dictionary) -> Control:
 		if not (s.get("campaign") is Dictionary):
 			stats.append(["Plan", str(s["workout"]).left(22)])
 		stats.append(["W widełkach", "%d%% czasu" % int(s.get("workout_in_band_pct", 0))])
+	if int(s.get("erg_relief_s", 0)) > 0:
+		stats.append(["Ulga ERG", "%s (%d×)" % [UiStyle.clock(float(s["erg_relief_s"])), int(s.get("erg_relief_count", 1))]])
 	for pair: Array in stats:
 		grid.add_child(UiStyle.label(pair[0], 26, Palette.UI_DIM, HORIZONTAL_ALIGNMENT_RIGHT))
 		grid.add_child(UiStyle.label(pair[1], 30, Palette.UI_TEXT))

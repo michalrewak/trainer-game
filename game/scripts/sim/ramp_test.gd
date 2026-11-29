@@ -16,6 +16,10 @@ const FAIL_S := 8.0
 const MIN_STEPS := 4
 const FTP_FACTOR := 0.75
 const COOLDOWN_S := 180.0
+## Straż ERG (ErgGuard) może raz na teście zdjąć opór po chwilowym zachwianiu kadencji –
+## test biegnie dalej. Kolejna spirala na stopniach = nogi powiedziały dość, test się kończy
+## (inaczej ulga za ulgą ciągnęłaby test minutami ponad realny limit).
+const FREE_ERG_RELIEFS := 1
 
 var plan: WorkoutPlan
 var ftp_w := 200.0
@@ -25,8 +29,13 @@ var steps_done := 0
 ## Nowe FTP [W]; 0 = test za krótki, wynik nieważny.
 var result_ftp_w := 0.0
 
+## Ile razy straż ERG zdejmowała opór na stopniach testu.
+var erg_reliefs := 0
+
 var _below_s := 0.0
 var _last_index := 0
+var _last_relief_episode := -1
+var _cracked := false
 
 
 func _init(p_plan: WorkoutPlan, p_ftp_w: float) -> void:
@@ -36,7 +45,9 @@ func _init(p_plan: WorkoutPlan, p_ftp_w: float) -> void:
 
 ## Wołane co klatkę. Zwraca true w klatce, w której test właśnie się zakończył
 ## (plan jest już wtedy obcięty – wołający powinien skrócić wyprawę do długości planu).
-func step(delta: float, t: float, power_w: float, metrics: TrainingMetrics) -> bool:
+## hold = true, gdy straż ERG właśnie oddaje opór po spirali, a kolarz dowozi obniżony cel
+## (ErgGuard.excuses_shortfall): licznik porażki stoi w miejscu – ani nie rośnie, ani się nie zeruje.
+func step(delta: float, t: float, power_w: float, metrics: TrainingMetrics, hold: bool = false) -> bool:
 	if done or delta <= 0.0:
 		return false
 	var i := plan.step_index_at(t)
@@ -51,11 +62,25 @@ func step(delta: float, t: float, power_w: float, metrics: TrainingMetrics) -> b
 		steps_done = i - 1
 		step_reached.emit(i, roundf(plan.target_watts_at(t, ftp_w)))
 	var target := plan.target_watts_at(t, ftp_w)
-	_below_s = _below_s + delta if power_w < target * FAIL_RATIO else 0.0
-	if _below_s >= FAIL_S:
+	if power_w >= target * FAIL_RATIO:
+		_below_s = 0.0
+	elif not hold:
+		_below_s += delta
+	if _below_s >= FAIL_S or _cracked:
 		_finish(t, metrics)
 		return true
 	return false
+
+
+## Straż ERG zdjęła opór (epizod o numerze `episode`; przejście ulga -> postój to ten sam
+## epizod). Liczy się tylko na stopniach testu, nie w rozgrzewce.
+func note_erg_relief(episode: int) -> void:
+	if done or _last_index <= 0 or episode == _last_relief_episode:
+		return
+	_last_relief_episode = episode
+	erg_reliefs += 1
+	if erg_reliefs > FREE_ERG_RELIEFS:
+		_cracked = true
 
 
 func _finish(t: float, metrics: TrainingMetrics) -> void:

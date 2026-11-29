@@ -165,6 +165,16 @@ const LINES := {
 		[MECH, "Zasilanie siada. Dociśnij do widełek."],
 		[PRIEST, "Lenistwo to pierwszy stopień do postoju. A kto stoi..."],
 	],
+	"erg_relief": [
+		[MECH, "Zdjęłam opór – rozkręć nogi, potem wrócimy do planu."],
+		[MECH, "Kadencja siada. Luzuję hamulec, kręć szybciej."],
+	],
+	"erg_stop": [
+		[MECH, "Stoisz? Zdjęłam prawie cały opór. Ruszaj spokojnie."],
+	],
+	"erg_back": [
+		[MECH, "Nogi kręcą. Dokładam opór z powrotem, po trochu."],
+	],
 	"cadence_low": [
 		[PRIEST, "Mielisz, synu. Zrzuć bieg i kręć szybciej."],
 		[PRIEST, "Słyszę, jak cierpi twój łańcuch. Wyższa kadencja!"],

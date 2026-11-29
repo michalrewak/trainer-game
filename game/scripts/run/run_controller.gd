@@ -37,11 +37,19 @@ var _shots_done: Dictionary = {}
 var _tilt := 0.0
 var _checkpoint_t := 0.0
 var _pause_watch := PowerPauseWatch.new()
+## Między celem gry a trenażerem: rampa zmian i ochrona przed spiralą ERG (pad/autopilot bez zmian).
+var erg_guard := ErgGuard.new()
 
 
 func _ready() -> void:
 	sun.look_at_from_position(Vector3.ZERO, Vector3(-0.35, -0.75, -0.55), Vector3.UP)
 	power = App.create_power_source()
+	erg_guard.configure(power)
+	erg_guard.relief_started.connect(func(stopped: bool) -> void:
+		if ramp != null:
+			ramp.note_erg_relief(erg_guard.episodes)
+		_say("erg_stop" if stopped else "erg_relief", 2, 15.0))
+	erg_guard.relief_ended.connect(func() -> void: _say("erg_back", 0, 30.0))
 	if App.options.autopilot:
 		autopilot = Autopilot.new()
 	sim = RunSimulation.new(App.run_duration_s(), App.run_seed())
@@ -211,7 +219,7 @@ func _ride(delta: float) -> void:
 		_fire_boost(false)
 	# W treningu ERG należy wyłącznie do planu – autopilot jedzie celem planu także w starciu.
 	if autopilot != null and sim.convoys.is_active() and not sim.convoys.planned:
-		power.set_erg_target(autopilot.convoy_power_w(sim, App.ftp_w()))
+		_set_erg(autopilot.convoy_power_w(sim, App.ftp_w()))
 	var p := power.get_power_watts()
 	sim.combat.target_power_w = _current_target_w()
 	if workout != null:
@@ -231,6 +239,8 @@ func _ride(delta: float) -> void:
 		_tick_workout(delta, p)
 	else:
 		_send_terrain_grade()
+	erg_guard.update(delta, power.get_cadence(), p)
+	_flush_erg()
 	_update_views(delta, p)
 	_update_challenge_hud()
 	_tick_chatter(delta, p)
@@ -298,6 +308,24 @@ func _update_views(delta: float, power_w: float) -> void:
 	hud.update_combat(sim.combat, power_w, sim.lanes.x_m, delta)
 
 
+## Cel ERG od gry (plan, starcie, wyzwanie). Trenażer dostaje go przez straż ERG (rampa,
+## ochrona przed spiralą); pad i autopilot – wprost, jak dotąd.
+func _set_erg(watts: float) -> void:
+	erg_guard.set_target(watts)
+	if erg_guard.smoothing:
+		_flush_erg()
+	else:
+		power.set_erg_target(watts)
+
+
+func _flush_erg() -> void:
+	if not erg_guard.smoothing:
+		return
+	var w := erg_guard.take_command()
+	if w >= 0:
+		power.set_erg_target(float(w))
+
+
 ## Moc docelowa w tej chwili: krok planu, wyzwanie trybu wolnego albo spokojne tempo (65% FTP).
 func _current_target_w() -> float:
 	if workout != null:
@@ -353,7 +381,7 @@ func _on_workout_step(index: int, step: WorkoutStep) -> void:
 	if autopilot != null and ramp != null:
 		# Autopilot na teście FTP "pęka" przy 135% FTP, żeby rytuał miał koniec.
 		erg_w = minf(erg_w, App.ftp_w() * 1.35)
-	power.set_erg_target(erg_w)
+	_set_erg(erg_w)
 	_erg_refresh = 0.0
 	var title := "INTERWAŁ – BURZA PIASKOWA" if hard else step.display_label().to_upper()
 	hud.show_message("%s\n%s · %s" % [title, TargetBand.range_text(workout.target_w(t), workout.tol, workout.tol), WorkoutStep.format_duration(step.duration_s)], 3.0)
@@ -371,10 +399,12 @@ func _tick_workout(delta: float, power_w: float) -> void:
 		_erg_refresh = 0.0
 		var i := workout.plan.step_index_at(t)
 		if i >= 0 and workout.plan.steps[i].is_ramp():
-			power.set_erg_target(workout.target_w(t))
+			_set_erg(workout.target_w(t))
 	if boss.active:
 		boss.step(delta, workout.is_hard_now(t), TargetBand.is_in_band(power_w, workout.target_w(t), workout.tol, workout.tol))
-	if ramp != null and ramp.step(delta, t, power_w, sim.expedition.metrics):
+	# Gdy straż ERG oddaje opór po spirali, a kolarz dowozi obniżony cel, moc poniżej celu
+	# nie jest jego porażką (prawdziwe „pęknięcie” licznik dalej łapie).
+	if ramp != null and ramp.step(delta, t, power_w, sim.expedition.metrics, erg_guard.excuses_shortfall(power_w)):
 		_on_ramp_finished()
 	var info := workout.info(t)
 	info["safe"] = sim.safe_zone
@@ -433,7 +463,7 @@ func _on_ramp_finished() -> void:
 	var t := sim.expedition.elapsed_s
 	sim.expedition.duration_s = maxf(t + 1.0, workout.plan.total_duration_s())
 	hud.set_workout(workout.blocks(), workout.plan.name)
-	power.set_erg_target(workout.target_w(t))
+	_set_erg(workout.target_w(t))
 	if ramp.result_ftp_w > 0.0:
 		sfx.play("fanfare")
 		var rank := Lore.rank(ramp.result_ftp_w)
@@ -494,7 +524,7 @@ func _on_raid_started(s: Dictionary) -> void:
 		hud.show_message("NAPAD: %s\nInterwał to szturm – trzymaj %s, działko samo rozbije bramę" % [str(s["name"]).to_upper(), TargetBand.range_text(sim.raids.target_w(), sim.raids.band_tol, sim.raids.band_tol)], 3.5)
 		_say("plan_raid_start", 2)
 		return
-	power.set_erg_target(sim.raids.target_w())
+	_set_erg(sim.raids.target_w())
 	hud.show_message("NAPAD: %s\nPodjazd pod ostrzałem – rozbij bramę" % str(s["name"]).to_upper(), 3.0)
 	_say("raid_start", 1)
 
@@ -528,7 +558,7 @@ func _on_gate_broken(how: int) -> void:
 
 func _on_escape_started(s: Dictionary, scrap: int, fuel: int) -> void:
 	if not bool(s.get("planned", false)):
-		power.set_erg_target(0.0)
+		_set_erg(0.0)
 	elif sim.raids.escape_left_s <= 0.0:
 		# Zaraz kolejne starcie: łup trafia od razu do magazynu, bez przyczepy.
 		return
@@ -540,7 +570,7 @@ func _on_escape_started(s: Dictionary, scrap: int, fuel: int) -> void:
 func _on_raid_finished(s: Dictionary, scrap: int, fuel: int, repelled: bool) -> void:
 	var planned := bool(s.get("planned", false))
 	if not planned:
-		power.set_erg_target(0.0)
+		_set_erg(0.0)
 	buggy.set_loot_wagon(false)
 	if repelled:
 		hud.show_message("ODPARCI – osada się obroniła", 3.0)
@@ -667,7 +697,7 @@ func _on_convoy_finished(_info: Dictionary, result: Dictionary) -> void:
 		_on_plan_convoy_finished(result)
 		return
 	if autopilot != null:
-		power.set_erg_target(0.0)
+		_set_erg(0.0)
 	match int(result["outcome"]):
 		ConvoyDirector.Outcome.CAPTURED:
 			var extra := ""
@@ -1045,16 +1075,16 @@ func _on_challenge_started(c: Dictionary) -> void:
 	if float(c.get("grade", 0.0)) > 0.0:
 		power.set_grade(float(c["grade"]))
 		if not power.supports_resistance_control():
-			power.set_erg_target(sim.challenges.target_w())
+			_set_erg(sim.challenges.target_w())
 	else:
-		power.set_erg_target(sim.challenges.target_w())
+		_set_erg(sim.challenges.target_w())
 	if int(c.get("kind", -1)) == ChallengeDirector.Kind.ESCAPE:
 		weather.set_storm(0.8)
 	hud.show_message("%s: START!" % str(c["name"]), 1.5)
 
 
 func _on_challenge_finished(c: Dictionary, success: bool) -> void:
-	power.set_erg_target(0.0)
+	_set_erg(0.0)
 	power.set_grade(0.0)
 	weather.set_storm(1.0 if App.time_mode() == "storm" else 0.0)
 	if success:
@@ -1222,6 +1252,10 @@ func _summary(completed: bool) -> Dictionary:
 	if workout != null:
 		s["workout"] = workout.plan.name
 		s["workout_in_band_pct"] = roundi(workout.compliance() * 100.0)
+	if erg_guard.relief_s >= 1.0:
+		# Jawny ślad ochrony ERG: tyle trenażer dostawał niższy cel niż plan (plan się nie zmienia).
+		s["erg_relief_s"] = roundi(erg_guard.relief_s)
+		s["erg_relief_count"] = erg_guard.episodes
 	return s
 
 
@@ -1230,7 +1264,7 @@ func _commit(completed: bool) -> void:
 		return
 	_saved = true
 	_state = State.DONE
-	power.set_erg_target(0.0)
+	_set_erg(0.0)
 	App.finish_run(_summary(completed and sim.expedition.finished))
 
 
