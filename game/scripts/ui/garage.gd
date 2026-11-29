@@ -472,8 +472,7 @@ func _cycle_mode() -> void:
 func _cycle_duration() -> void:
 	if App.selected_plan_path == App.CAMPAIGN_PLAN:
 		# W trybie kampanii ten przycisk przełącza kampanię (każda ma własny postęp).
-		var i := CampaignCatalog.ORDER.find(App.campaign_id())
-		App.progress.set_campaign_active(CampaignCatalog.ORDER[(i + 1) % CampaignCatalog.ORDER.size()])
+		App.progress.set_campaign_active(CampaignCatalog.next_id(App.campaign_id()))
 		App.progress.save_data()
 		_refresh()
 		_show_mode_help()
