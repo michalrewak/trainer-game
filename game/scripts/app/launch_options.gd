@@ -29,6 +29,8 @@ extends RefCounted
 ##   --render-scale=S   skala obrazu 3D: 0.5 albo 50 (= 50%); HUD zostaje ostry; nie jest zapamiętywana
 ##   --fps=N            limit klatek (15–240; domyślnie z garażu, 60); nie jest zapamiętywany
 ##   --pad-test         garaż od razu z ekranem „Test pada” (zrzuty, sprawdzenie pada)
+##   --hud-scale=N      skala HUD 80–140 (%); nie jest zapamiętywana
+##   --hud-demo         pokaz HUD do zrzutów: komunikat, napis i mówiąca postać naraz
 
 const DEFAULT_MINUTES := 15.0
 const TEST_MINUTES := 2.0
@@ -71,6 +73,10 @@ var render_scale := 0.0
 var fps := 0
 ## Garaż startuje z otwartym ekranem „Test pada”.
 var pad_test := false
+## Skala HUD z flagi (0 = z ustawień garażu).
+var hud_scale := 0.0
+## Pokaz HUD do zrzutów: co kilka sekund komunikat, napis i mówiąca postać naraz.
+var hud_demo := false
 
 
 static func parse(args: PackedStringArray) -> LaunchOptions:
@@ -127,6 +133,8 @@ static func parse(args: PackedStringArray) -> LaunchOptions:
 				o.no_raids = true
 			"--convoy-test":
 				o.convoy_test = true
+			"--hud-demo":
+				o.hud_demo = true
 			"--no-convoys":
 				o.no_convoys = true
 			"--mute":
@@ -153,6 +161,9 @@ static func parse(args: PackedStringArray) -> LaunchOptions:
 			"--fps":
 				if value.is_valid_float() and value.to_float() > 0.0:
 					o.fps = FrameLimit.normalize(value.to_float())
+			"--hud-scale":
+				if value.is_valid_float() and value.to_float() > 0.0:
+					o.hud_scale = HudLayout.normalize_scale(value.to_float())
 			"--render-scale":
 				if value.is_valid_float() and value.to_float() > 0.0:
 					o.render_scale = RenderScale.normalize(value.to_float())

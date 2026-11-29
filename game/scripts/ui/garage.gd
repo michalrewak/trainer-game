@@ -31,6 +31,7 @@ var _source_button: Button
 var _sound_button: Button
 var _render_button: Button
 var _fps_button: Button
+var _hud_scale_button: Button
 var _mode_button: Button
 var _time_button: Button
 var _plans: Array[String] = []
@@ -233,7 +234,11 @@ func _build() -> void:
 	col.add_child(_row([_ftp_button, _goal_button, _assist_button]))
 	col.add_child(_row([_autofire_button, _source_button, _sound_button]))
 	# Grafika: skala obrazu 3D i limit klatek (słabsza karta, laptop, telewizor 60 Hz).
-	col.add_child(_row([_render_button, _fps_button]))
+	_hud_scale_button = _option("Skala HUD: 90/100/115/130%. Większa – czytelniej z kanapy przed dużym telewizorem; mniejsza – więcej widać drogi. Na ekranie 21:9 HUD zostaje w środkowym pasie 16:9.")
+	_hud_scale_button.pressed.connect(func() -> void:
+		App.set_hud_scale(HudLayout.next_scale(App.hud_scale()))
+		_refresh())
+	col.add_child(_row([_render_button, _fps_button, _hud_scale_button]))
 
 	var go_row := HBoxContainer.new()
 	go_row.add_theme_constant_override("separation", 10)
@@ -407,6 +412,7 @@ func _refresh() -> void:
 	_sound_button.text = "Dźwięk: %s" % ("TAK" if bool(App.settings.get("sound", true)) else "nie")
 	_render_button.text = "Obraz: %s" % RenderScale.label(App.render_scale())
 	_fps_button.text = "Klatki: %d" % FrameLimit.normalize(App.fps_limit())
+	_hud_scale_button.text = "Skala HUD: %s" % HudLayout.scale_label(App.hud_scale())
 	_go_button.disabled = not missing.is_empty()
 	_go_button.text = "WYRUSZ!  →  %s" % TerrainCatalog.display_name(tid) if missing.is_empty() else "TEREN ZABLOKOWANY"
 	if missing.is_empty() and not session.is_empty():

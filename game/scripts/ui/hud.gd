@@ -5,7 +5,10 @@ extends CanvasLayer
 ##   wskaźnik widełek celu, zasilanie, kondensatory, moc na kołach i dopalacz;
 ## - lewa góra: czas i dystans, pod spodem panel konwoju albo treningu;
 ## - prawa góra: złom z mnożnikiem passy, zlecenia, gadająca głowa;
-## - środek góry: tylko wąski pasek stanu – horyzont i droga przed pojazdem są odsłonięte.
+## - środek góry: tylko wąski pasek stanu – horyzont i droga przed pojazdem są odsłonięte;
+## - komunikaty: kolejka (HudMessageQueue), miejsce wybierane tak, żeby nie zasłaniały
+##   gadającej głowy ani paneli (HudLayout.place).
+## Skala HUD z ustawień (HudLayout.frame); na ekranie 21:9 HUD zostaje w pasie 16:9.
 ## Statyczne elementy powoli dryfują o kilka pikseli (ochrona OLED przed wypaleniem).
 
 ## FTP gracza – do pokazania procentu FTP i strefy mocy.
@@ -16,6 +19,14 @@ const DRIFT_PERIOD_S := 45.0
 const BAR_WIDTH := 178.0
 ## Kolor ładunku kondensatorów: zimny, elektryczny błękit (złom jest turkusowy).
 const CAPACITOR_COLOR := Color("9fd8ff")
+## Najszersze komunikaty (dłuższe się zawijają) w pikselach HUD.
+const MESSAGE_MAX_W := 1240.0
+const POPUP_MAX_W := 1100.0
+## Margines komunikatów od krawędzi obszaru HUD.
+const EDGE_PX := 24.0
+
+## Skala HUD; ujemna = z ustawień App (garaż albo --hud-scale).
+var hud_scale := -1.0
 
 var _root: Control
 var _time_value: Label
@@ -66,20 +77,56 @@ var _threat_left: Label
 var _threat_right: Label
 var _blink_t := 0.0
 
-var _message_left := 0.0
 var _persistent_message := ""
-var _popup_left := 0.0
 var _scrap_pulse := 0.0
 var _streak_pulse := 0.0
 var _drift_from := Vector2.ZERO
 var _drift_to := Vector2.ZERO
 var _drift_t := 0.0
 var _rng := RandomNumberGenerator.new()
+var _base_pos := Vector2.ZERO
+var _scale := 1.0
+var _compact := false
+var _time_plate: Control
+var _dashboard: Control
+var _popups := HudMessageQueue.new()
+var _messages := HudMessageQueue.new()
+var _layout_keys := {}
 
 
 func _ready() -> void:
 	layer = 10
+	_messages.max_waiting = 2
+	_messages.min_show_s = [1.2, 2.0, 2.5]
+	_messages.minor_stale_s = 2.5
+	_messages.preempt_s = 0.6
 	_build()
+	if is_inside_tree():
+		apply_frame()
+		get_viewport().size_changed.connect(apply_frame)
+
+
+## Skala i obszar HUD (po zmianie rozmiaru okna albo ustawienia).
+func apply_frame() -> void:
+	if _root == null or not is_inside_tree():
+		return
+	apply_frame_for(get_viewport().get_visible_rect().size)
+
+
+## Skala i obszar HUD dla ekranu o rozmiarze screen (w pikselach płótna).
+func apply_frame_for(screen: Vector2) -> void:
+	var f := HudLayout.frame(screen, hud_scale if hud_scale > 0.0 else App.hud_scale())
+	_scale = float(f["scale"])
+	_base_pos = (f["rect"] as Rect2).position
+	_root.scale = Vector2(_scale, _scale)
+	_root.size = f["virtual"]
+	_root.position = _base_pos
+	_layout_keys.clear()
+
+
+## Faktyczna skala HUD (do testów).
+func current_scale() -> float:
+	return _scale
 
 
 func update_from(sim: RunSimulation, power: PowerSource, delta: float) -> void:
@@ -170,6 +217,7 @@ func set_workout(blocks: Array[Dictionary], plan_name: String) -> void:
 	_profile.set_blocks(blocks)
 	_workout_title.text = plan_name
 	_supply_label.add_theme_font_size_override("font_size", 34)
+	_apply_density()
 
 
 ## info: now_s, step_label, step_left_s, next_label, target_w, safe (bool)
@@ -209,10 +257,13 @@ func head_busy() -> bool:
 ## d: title, status, color, rel, beside, has_guard, has_tractor, hitch_rear, hitch_front,
 ## guard_hp, tractor_hp, hitch_rear_hp, hitch_front_hp, window, board.
 func update_convoy(d: Dictionary) -> void:
-	_convoy_box.visible = not d.is_empty()
+	if _convoy_box.visible != (not d.is_empty()):
+		_convoy_box.visible = not d.is_empty()
+		_apply_density()
 	if d.is_empty():
 		return
 	_convoy_title.text = str(d.get("title", ""))
+	_convoy_title.visible = _convoy_title.text != ""
 	_convoy_status.text = str(d.get("status", ""))
 	_convoy_status.add_theme_color_override("font_color", d.get("color", Palette.UI_TEXT))
 	var g := _convoy_diagram
@@ -296,25 +347,31 @@ func _set_threat(l: Label, warn: bool, near: bool, blink: bool, warn_text: Strin
 		l.visible = false
 
 
-func show_popup(text: String, color: Color, seconds: float = 1.6) -> void:
-	_popup.text = text
-	_popup.add_theme_color_override("font_color", color)
-	_popup_left = seconds
+## Wyskakujący napis. priority < 0 = z czasu: krótkie (do 1,2 s) są drobne, od 2 s ważne.
+func show_popup(text: String, color: Color, seconds: float = 1.6, priority: int = -1) -> void:
+	_popups.push(text, color, seconds, priority if priority >= 0 else auto_priority(seconds, 1.2, 2.0))
 
 
 func flash_hit(lost: int) -> void:
-	_popup.text = "-%d ZŁOMU" % lost if lost > 0 else "ZDERZENIE!"
-	_popup.add_theme_color_override("font_color", Palette.UI_BAD)
-	_popup_left = 1.6
+	show_popup("-%d ZŁOMU" % lost if lost > 0 else "ZDERZENIE!", Palette.UI_BAD, 1.6)
+
+
+## Ważność komunikatu z czasu pokazu (dłużej pokazywane = ważniejsze).
+static func auto_priority(seconds: float, minor_max_s: float, important_min_s: float) -> int:
+	if seconds <= minor_max_s:
+		return HudMessageQueue.Priority.MINOR
+	if seconds >= important_min_s:
+		return HudMessageQueue.Priority.IMPORTANT
+	return HudMessageQueue.Priority.NORMAL
 
 
 func pulse_scrap() -> void:
 	_scrap_pulse = 0.25
 
 
-func show_message(text: String, seconds: float = 2.5) -> void:
-	_message.text = text
-	_message_left = seconds
+## Duży komunikat. priority < 0 = z czasu: do 1,5 s drobny, od 4 s ważny.
+func show_message(text: String, seconds: float = 2.5, priority: int = -1) -> void:
+	_messages.push(text, Palette.UI_TEXT, seconds, priority if priority >= 0 else auto_priority(seconds, 1.5, 4.0))
 
 
 func set_persistent_message(text: String) -> void:
@@ -323,20 +380,7 @@ func set_persistent_message(text: String) -> void:
 
 func _tick_effects(delta: float) -> void:
 	_head.tick(delta)
-	if _message_left > 0.0:
-		_message_left -= delta
-		_message.visible = true
-	elif _persistent_message != "":
-		_message.text = _persistent_message
-		_message.visible = true
-	else:
-		_message.visible = false
-	if _popup_left > 0.0:
-		_popup_left -= delta
-		_popup.visible = true
-		_popup.modulate.a = clampf(_popup_left / 0.5, 0.0, 1.0)
-	else:
-		_popup.visible = false
+	_tick_messages(delta)
 	_scrap_pulse = maxf(0.0, _scrap_pulse - delta)
 	var s := 1.0 + _scrap_pulse * 0.5
 	_scrap_value.pivot_offset = _scrap_value.size * 0.5
@@ -351,14 +395,121 @@ func _tick_effects(delta: float) -> void:
 		_drift_t = 0.0
 		_drift_from = _drift_to
 		_drift_to = Vector2(_rng.randf_range(-DRIFT_PX, DRIFT_PX), _rng.randf_range(-DRIFT_PX, DRIFT_PX))
-	_root.position = _drift_from.lerp(_drift_to, smoothstep(0.0, 1.0, _drift_t))
+	_root.position = _base_pos + _drift_from.lerp(_drift_to, smoothstep(0.0, 1.0, _drift_t))
+
+
+## Kolejki komunikatów i ich miejsce: nigdy na gadającej głowie, w miarę możliwości
+## także obok paneli.
+func _tick_messages(delta: float) -> void:
+	_messages.tick(delta)
+	_popups.tick(delta)
+	if _messages.is_showing():
+		_message.text = _messages.text()
+		_message.visible = true
+	elif _persistent_message != "":
+		_message.text = _persistent_message
+		_message.visible = true
+	else:
+		_message.visible = false
+	_popup.visible = _popups.is_showing()
+	if _popup.visible:
+		_popup.text = _popups.text()
+		_popup.add_theme_color_override("font_color", _popups.color())
+		_popup.modulate.a = _popups.alpha()
+	layout_overlays()
+
+
+## Rozmieszcza komunikat i napis: omijają głowę (twardo) i panele (miękko).
+func layout_overlays() -> void:
+	if not is_inside_tree():
+		return
+	var area := _root.size
+	var bounds := Rect2(Vector2(EDGE_PX, EDGE_PX), area - Vector2(EDGE_PX, EDGE_PX) * 2.0)
+	var hard: Array[Rect2] = []
+	if _head.visible:
+		hard.append(local_rect(_head))
+	var soft: Array[Rect2] = []
+	for c: Control in [_time_plate, _convoy_box, _workout_box, _scrap_panel, _fuel_value, _contract_box, _status_box, _dashboard, _scout_card]:
+		if c != null and c.is_visible_in_tree():
+			soft.append(local_rect(c))
+	var msg := Rect2()
+	if _message.visible:
+		msg = _fit_label(_message, 58, MESSAGE_MAX_W, Vector2(area.x * 0.5, area.y * 0.5 - 150.0), bounds, hard, soft)
+	if _popup.visible:
+		var hard2: Array[Rect2] = hard.duplicate()
+		if msg.size != Vector2.ZERO:
+			hard2.append(msg)
+		# Długi napis od razu mniejszą czcionką – mieści się w jednej linii obok głowy.
+		_fit_label(_popup, 76 if _popup.text.length() <= 18 else 62, POPUP_MAX_W, Vector2(area.x * 0.5, area.y * 0.5 - 40.0), bounds, hard2, soft)
+
+
+## Prostokąt kontrolki w układzie HUD (przed skalą i bez dryfu).
+func local_rect(c: Control) -> Rect2:
+	return _root.get_global_transform().affine_inverse() * c.get_global_rect()
+
+
+func message_rect() -> Rect2:
+	return Rect2(_message.position, _message.size) if _message.visible else Rect2()
+
+
+func popup_rect() -> Rect2:
+	return Rect2(_popup.position, _popup.size) if _popup.visible else Rect2()
+
+
+func head_rect() -> Rect2:
+	return local_rect(_head) if _head.visible else Rect2()
+
+
+## Rozmiar i miejsce komunikatu. Gdy przy pełnej czcionce nie ma wolnego miejsca (np. HUD
+## 130% w treningu ze starciem), napis maleje; bez wyjścia omija już tylko głowę.
+func _fit_label(l: Label, base_font: int, max_w: float, center: Vector2, bounds: Rect2, hard: Array[Rect2], soft: Array[Rect2]) -> Rect2:
+	var key := hash([l.text, base_font, hard, soft, bounds])
+	if int(_layout_keys.get(l.get_instance_id(), 0)) == key:
+		return Rect2(l.position, l.size)
+	_layout_keys[l.get_instance_id()] = key
+	var all: Array[Rect2] = hard.duplicate()
+	all.append_array(soft)
+	var font := l.get_theme_font("font")
+	l.custom_minimum_size = Vector2.ZERO
+	for k in [1.0, 0.8, 0.64]:
+		var fs := roundi(base_font * k)
+		var outline := float(maxi(4, fs / 10))
+		var sz := font.get_multiline_string_size(l.text, HORIZONTAL_ALIGNMENT_CENTER, minf(max_w, bounds.size.x), fs)
+		sz += Vector2(outline * 2.0 + 16.0, outline * 2.0)
+		l.add_theme_font_size_override("font_size", fs)
+		l.add_theme_constant_override("outline_size", int(outline))
+		l.size = sz
+		var r := HudLayout.find_free(sz, center, bounds, all)
+		if r.size != Vector2.ZERO:
+			l.position = r.position
+			return Rect2(l.position, l.size)
+	l.position = HudLayout.place(l.size, center, bounds, hard, soft).position
+	return Rect2(l.position, l.size)
+
+
+## Gęstość lewej kolumny: w treningu ze starciem (panel planu i konwoju naraz) zostaje
+## to, co najważniejsze – krok i czas do końca kroku, schemat kolumny i jedno polecenie.
+## Nazwa planu, „Dalej” i nagłówek konwoju chowają się albo maleją, schemat i profil też.
+func _apply_density() -> void:
+	_compact = _workout_box.visible and _convoy_box.visible
+	_workout_title.visible = not _compact
+	_next_label.visible = not _compact
+	_profile.custom_minimum_size = Vector2(560, 40 if _compact else 64)
+	_convoy_diagram.custom_minimum_size = Vector2(560, 170) if _compact else Vector2(640, 180)
+	_convoy_title.add_theme_font_size_override("font_size", 22 if _compact else 28)
+	_convoy_title.add_theme_color_override("font_color", Palette.UI_DIM if _compact else Palette.UI_ACCENT)
+	_convoy_status.add_theme_font_size_override("font_size", 32 if _compact else 30)
+
+
+func is_compact() -> bool:
+	return _compact
 
 
 # --- Budowa ----------------------------------------------------------------------
 
 func _build() -> void:
 	_root = Control.new()
-	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_root.size = Vector2(1920, 1080)
 	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_root)
 	_build_top_left()
@@ -385,6 +536,7 @@ func _build_top_left() -> void:
 	dist.size_flags_vertical = Control.SIZE_SHRINK_END
 	row.add_child(dist)
 	col.add_child(plate)
+	_time_plate = plate
 
 	# Panel konwoju (w treningu konwojów nie ma, więc dzieli miejsce z panelem treningu).
 	_convoy_box = UiStyle.plate(UiStyle.STEEL_STRONG, Palette.UI_ACCENT)
@@ -420,7 +572,8 @@ func _build_top_left() -> void:
 	_safe_label.visible = false
 	title_row.add_child(_safe_label)
 	wcol.add_child(title_row)
-	_step_label = UiStyle.label("", 36, Palette.UI_TEXT)
+	# Krok i czas do jego końca – najważniejsze w panelu, więc największe.
+	_step_label = UiStyle.label("", 44, Palette.UI_TEXT)
 	wcol.add_child(_step_label)
 	_profile = WorkoutProfile.new()
 	_profile.custom_minimum_size = Vector2(560, 64)
@@ -592,6 +745,7 @@ func _build_dashboard() -> void:
 	_target_col = target_col
 	row.add_child(target_col)
 	_place(plate, Control.PRESET_CENTER_BOTTOM, Vector2(0, -16))
+	_dashboard = plate
 
 
 ## Karta zwiadu, ostrzeżenia o gangu, komunikaty i wyskakujące napisy.
@@ -625,18 +779,11 @@ func _build_overlays() -> void:
 	_message = UiStyle.label("", 58, Palette.UI_TEXT, HORIZONTAL_ALIGNMENT_CENTER)
 	# Długie komunikaty (np. o cyfrowym triggerze) zawijamy, zamiast ucinać na 16:9.
 	_message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_message.custom_minimum_size = Vector2(1500, 0)
-	_message.set_anchors_preset(Control.PRESET_CENTER)
-	_message.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_message.grow_vertical = Control.GROW_DIRECTION_BOTH
-	_message.position.y -= 150
+	# Pozycję i rozmiar ustawia layout_overlays() (omija gadającą głowę).
 	_message.visible = false
 	_root.add_child(_message)
 	_popup = UiStyle.label("", 76, Palette.UI_BAD, HORIZONTAL_ALIGNMENT_CENTER)
-	_popup.set_anchors_preset(Control.PRESET_CENTER)
-	_popup.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_popup.grow_vertical = Control.GROW_DIRECTION_BOTH
-	_popup.position.y -= 40
+	_popup.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_popup.visible = false
 	_root.add_child(_popup)
 
