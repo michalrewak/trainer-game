@@ -34,7 +34,7 @@ func test_spec_handles_nested_repeats_and_seconds() -> void:
 
 
 func test_every_campaign_is_four_weeks_of_real_workouts() -> void:
-	assert_eq(CampaignCatalog.ORDER.size(), 3)
+	assert_eq(CampaignCatalog.ORDER.size(), 4)
 	for id in CampaignCatalog.ORDER:
 		assert_eq(CampaignCatalog.session_count(id), 12, "%s: 12 sesji" % id)
 		assert_eq(CampaignCatalog.weeks(id), 4)
@@ -340,3 +340,133 @@ func test_short_setting_changes_the_campaign_plan() -> void:
 	App.progress = old_progress
 	if not had_options:
 		App.options = null
+
+
+# --- Przełęcz Popiołu: podjazdy, próg i siła -----------------------------------------
+
+func test_ash_pass_is_last_and_cycles_back_in_the_garage() -> void:
+	var id := CampaignCatalog.PRZELECZ
+	assert_eq(CampaignCatalog.ORDER[-1], id, "nowa kampania na końcu listy w garażu")
+	assert_eq(CampaignCatalog.display_name(id), "Przełęcz Popiołu")
+	assert_eq(CampaignCatalog.next_id(CampaignCatalog.KUZNIA), id)
+	assert_eq(CampaignCatalog.next_id(id), CampaignCatalog.ORDER[0], "po ostatniej wraca pierwsza")
+	assert_eq(CampaignCatalog.next_id("nie_ma"), CampaignCatalog.ORDER[0])
+	# Przycisk „Sesja” w garażu: kolejne kampanie z zapisu, każda odczytana przez App.campaign_id().
+	var had_options := App.options != null
+	var old_progress: ProgressStore = App.progress
+	if not had_options:
+		App.options = LaunchOptions.new()
+	var saved_option := App.options.campaign
+	App.options.campaign = ""
+	App.progress = ProgressStore.new("user://test_saves/%d/app_cycle.json" % OS.get_process_id())
+	var seen: Array = [App.campaign_id()]
+	for i in CampaignCatalog.ORDER.size():
+		App.progress.set_campaign_active(CampaignCatalog.next_id(App.campaign_id()))
+		seen.append(App.campaign_id())
+	assert_eq(seen, [CampaignCatalog.BAZA, CampaignCatalog.PROG, CampaignCatalog.KUZNIA, id, CampaignCatalog.BAZA])
+	var saved_path := App.selected_plan_path
+	App.selected_plan_path = App.CAMPAIGN_PLAN
+	App.options.campaign = "przelecz:5"
+	assert_eq(str(App.campaign_session()["id"]), id, "opcja --campaign=przelecz:N działa")
+	assert_eq(int(App.campaign_session()["kind"]), CampaignCatalog.Kind.BOSS)
+	App.selected_plan_path = saved_path
+	App.options.campaign = saved_option
+	App.progress = old_progress
+	if not had_options:
+		App.options = null
+
+
+## Długości odcinków roboczych planu z celem w przedziale [lo, hi] (ułamki FTP), w sekundach.
+func _blocks_at(p: WorkoutPlan, lo: float, hi: float) -> Array:
+	var out: Array = []
+	for s in p.steps:
+		if s.kind == WorkoutStep.Kind.WORK and s.power_start >= lo - 1e-6 and s.power_start <= hi + 1e-6:
+			out.append(roundi(s.duration_s))
+	return out
+
+
+func test_ash_pass_uses_real_climbing_and_threshold_protocols() -> void:
+	var id := CampaignCatalog.PRZELECZ
+	var found := {}
+	for i in CampaignCatalog.session_count(id):
+		if int(CampaignCatalog.session(id, i)["kind"]) == CampaignCatalog.Kind.TEST:
+			continue
+		var p := CampaignCatalog.plan(id, i)
+		if _blocks_at(p, 0.95, 0.95).count(720) == 3:
+			found["3×12 na 95%"] = i
+		if _blocks_at(p, 0.92, 0.92).count(1200) == 2:
+			found["2×20 na 92%"] = i
+		if _blocks_at(p, 1.0, 1.0).count(480) == 4:
+			found["4×8 na 100%"] = i
+		if _blocks_at(p, 1.10, 1.15).count(180) == 6:
+			found["6×3 VO2"] = i
+		if _blocks_at(p, 0.95, 0.95).count(120) == 9 and _blocks_at(p, 1.05, 1.05).count(60) == 9:
+			found["nad i pod 3×9"] = i
+			assert_eq(p.hard_blocks().size(), 3, "nad-i-pod: trzy bloki po 9 minut")
+	for key in ["3×12 na 95%", "2×20 na 92%", "4×8 na 100%", "6×3 VO2", "nad i pod 3×9"]:
+		assert_true(found.has(key), "Przełęcz ma protokół %s" % key)
+	# Wspinaczka: niższa kadencja to tylko wskazówka w opisie, plan jej nie zawiera.
+	assert_true(str(CampaignCatalog.session(id, int(found.get("4×8 na 100%", 0)))["story"]).contains("kadencja"))
+	# Ten sam test FTP na końcu co w innych kampaniach.
+	assert_eq(int(CampaignCatalog.session(id, 11)["kind"]), CampaignCatalog.Kind.TEST)
+	assert_near(CampaignCatalog.plan(id, 11).total_duration_s(), CampaignCatalog.plan(CampaignCatalog.PROG, 11).total_duration_s(), 0.01)
+	# Dni wytrzymałości: w tygodniach 1–3 co najmniej jeden lekki dzień bez ciężkich odcinków.
+	for week in 3:
+		var easy := 0
+		for k in CampaignCatalog.SESSIONS_PER_WEEK:
+			var p := CampaignCatalog.plan(id, week * CampaignCatalog.SESSIONS_PER_WEEK + k)
+			if p.hard_blocks().is_empty() and float(p.summary()["max_intensity"]) <= 0.75 + 1e-6:
+				easy += 1
+		assert_true(easy >= 1, "tydzień %d ma dzień wytrzymałości" % (week + 1))
+
+
+func test_ash_pass_fourth_week_is_lighter() -> void:
+	var id := CampaignCatalog.PRZELECZ
+	var week_tss := [0.0, 0.0, 0.0, 0.0]
+	for i in CampaignCatalog.session_count(id):
+		if int(CampaignCatalog.session(id, i)["kind"]) == CampaignCatalog.Kind.TEST:
+			continue
+		week_tss[floori(i / 3.0)] += float(CampaignCatalog.plan(id, i).summary()["tss"])
+	for w in 3:
+		assert_true(week_tss[3] < week_tss[w] * 0.8, "tydzień 4 (%.0f TSS bez testu) lżejszy niż tydzień %d (%.0f TSS)" % [week_tss[3], w + 1, week_tss[w]])
+
+
+## Przejeżdża plan bossa tak, jak robi to RunController (natarcie = ciężki krok planu),
+## z mocą zawsze w widełkach.
+func _ride_boss(p: WorkoutPlan) -> Dictionary:
+	var sim := _boss_sim()
+	var boss := BossFight.new()
+	var blocks := p.hard_blocks()
+	var hard_s := 0.0
+	for b in blocks:
+		hard_s += float(b["end_s"]) - float(b["start_s"])
+	boss.setup(sim, CampaignCatalog.boss_name(CampaignCatalog.PRZELECZ), hard_s, blocks.size())
+	var rounds := [0]
+	boss.round_started.connect(func(_i: int) -> void: rounds[0] += 1)
+	var dt := 0.5
+	var t := 0.0
+	while t < p.total_duration_s():
+		var i := p.step_index_at(t)
+		boss.step(dt, i >= 0 and p.is_hard_step(i), true)
+		t += dt
+	return {"boss": boss, "rounds": rounds[0], "blocks": blocks.size()}
+
+
+func test_ash_pass_bosses_see_every_interval_as_an_attack() -> void:
+	var id := CampaignCatalog.PRZELECZ
+	var bosses := 0
+	for i in CampaignCatalog.session_count(id):
+		if int(CampaignCatalog.session(id, i)["kind"]) != CampaignCatalog.Kind.BOSS:
+			continue
+		for short: bool in [false, true]:
+			var p := CampaignCatalog.plan(id, i, short)
+			bosses += 1
+			# Każdy odcinek roboczy jest powyżej progu natarcia (88% FTP), więc liczy się jako natarcie.
+			for s in p.steps:
+				if s.kind == WorkoutStep.Kind.WORK:
+					assert_true(s.average_fraction() >= WorkoutPlan.HARD_THRESHOLD, "%s: odcinek %.0f%% to natarcie" % [p.name, s.power_start * 100.0])
+			var r := _ride_boss(p)
+			assert_true(int(r["blocks"]) >= 2, "%s: co najmniej dwa natarcia" % p.name)
+			assert_eq(int(r["rounds"]), int(r["blocks"]), "%s: walka widzi każde natarcie" % p.name)
+			assert_true((r["boss"] as BossFight).defeated, "%s: trening w widełkach rozbija machinę" % p.name)
+	assert_eq(bosses, 4, "dwóch bossów, każdy w dwóch wariantach")

@@ -2,7 +2,7 @@ class_name CampaignCatalog
 extends RefCounted
 ## Kampanie treningowe: czterotygodniowe bloki po trzy sesje w tygodniu, złożone z prawdziwych,
 ## sprawdzonych protokołów (słodki punkt, 2×20 na progu, nad-i-pod progiem, 4×4, 4×8 Seilera,
-## 30/15 Rønnestada). Sesje jedzie się po kolei. Dwie sesje w kampanii to BOSSOWIE – machiny
+## 30/15 Rønnestada, podjazdy na progu i krótkie ścianki VO2). Sesje jedzie się po kolei. Dwie sesje w kampanii to BOSSOWIE – machiny
 ## Barona Smalca, które rozbija się trzymaniem mocy w interwałach – a ostatnia to TEST FTP
 ## („Rytuał Progu”, test narastający), który ustawia nowe FTP i rangę.
 ##
@@ -23,7 +23,9 @@ enum Kind { RIDE, BOSS, TEST }
 const PROG := "prog"
 const KUZNIA := "kuznia"
 const BAZA := "baza"
-const ORDER: Array[String] = [BAZA, PROG, KUZNIA]
+const PRZELECZ := "przelecz"
+## Kolejność kampanii w garażu (przycisk „Sesja” przełącza je po kolei, w kółko).
+const ORDER: Array[String] = [BAZA, PROG, KUZNIA, PRZELECZ]
 const SESSIONS_PER_WEEK := 3
 
 ## Test narastający: start od tylu FTP, co minutę o tyle więcej, najwyżej tyle stopni.
@@ -98,11 +100,37 @@ const DEFS := {
 			["Rytuał Progu", "", Kind.TEST, TEST_STORY, "Rytuał Progu", ""],
 		],
 	},
+	PRZELECZ: {
+		"name": "Przełęcz Popiołu",
+		"goal": "Podjazdy i siła progowa: długie odcinki pod progiem i na progu, nad-i-pod, krótkie ścianki VO2.",
+		"boss": "Taran Popiołu",
+		# Kadencja nie jest mechaniką: „niska kadencja” na podjazdach to tylko wskazówka w opisie.
+		# Tydzień 4 jest lżejszy (słodki punkt zamiast progu, rozruch, test).
+		"sessions": [
+			["Podnóże: słodki punkt 3×10", "wu10 3x(10@90 r4) cd8", Kind.RIDE, "Karawana Barona skręciła w Przełęcz Popiołu. Zanim pójdziemy w górę: trzy równe odcinki tuż pod progiem.", "Podnóże: słodki punkt 2×10", "wu6 2x(10@90 r3) cd4"],
+			["Wytrzymałość 50", EASY_50, Kind.RIDE, "Długi kurs po popiele u stóp gór. Spokojnie, w drugiej strefie – ślady kół karawany nie znikną.", "Wytrzymałość 32", EASY_SHORT],
+			["Wspinaczka 4×6 na progu", "wu10 4x(6@100 r3) cd8", Kind.RIDE, "Pierwsze serpentyny. Jedź jak pod górę: niższa kadencja, ok. 70 obrotów, mocne pociągnięcia. Obroty to wskazówka – liczy się moc.", "Wspinaczka 3×5 na progu", "wu6 3x(5@100 r3) cd4"],
+			["Krótkie podjazdy 6×3", "wu12 6x(3@112 r3) cd8", Kind.RIDE, "Kozia ścieżka między rumowiskami: sześć krótkich, stromych ścianek ponad progiem. Nie szarp na starcie.", "Krótkie podjazdy 4×3", "wu8 4x(3@112 r3) cd4"],
+			["Wytrzymałość 55", "wu5 50@67 cd5", Kind.RIDE, "Objazd wyschniętym korytem rzeki. Długo i lekko – w górach siły zbiera się na dole.", "Wytrzymałość 36", "wu4 28@67 cd4"],
+			["Taran Popiołu: 3×12 na progu", "wu10 3x(12@95 r5) cd8", Kind.BOSS, "Taran Barona zawalił wąwóz i spycha na nas głazy. Trzy natarcia tuż pod progiem, a działko zrobi resztę.", "Taran Popiołu: 3×6 na progu", "wu6 3x(6@95 r3) cd4"],
+			["Nad i pod progiem 3×9", "wu10 3x(3x(2@95 1@105) r5) cd8", Kind.RIDE, "Na grani wiatr szarpie pojazdem: dwie minuty pod progiem, minuta nad. Jedziesz, choć stok nagle się podnosi.", "Nad i pod progiem 2×9", "wu6 2x(3x(2@95 1@105) r4) cd4"],
+			["Wytrzymałość 45", EASY_45, Kind.RIDE, "Nocleg w starym schronie drogowców, rano lekki kurs. Nad szczytami już błyska.", "Wytrzymałość 32", EASY_SHORT],
+			["Wspinaczka 4×8 na progu", "wu10 4x(8@100 r4) cd8", Kind.RIDE, "Najdłuższy podjazd przełęczy. Cztery odcinki na progu, kadencja jak pod ścianą, ok. 65–75 obrotów, tułów spokojny. Trening liczy moc, nie obroty.", "Wspinaczka 3×6 na progu", "wu6 3x(6@100 r3) cd4"],
+			["Szczyt Iskier: 2×20 pod progiem", "wu10 2x(20@92 r6) cd8", Kind.BOSS, "Na szczycie szaleje burza iskrowa, a w niej Taran osłania karawanę. Dwa długie natarcia pod progiem – burza naładuje kondensatory.", "Szczyt Iskier: 2×11 pod progiem", "wu6 2x(11@92 r4) cd4"],
+			["Rozruch przed rytuałem", OPENERS, Kind.RIDE, "Zjazd z przełęczy do osady z łupem Barona. Lekko, trzy krótkie przebudzenia nóg. Jutro rytuał.", "Rozruch przed rytuałem", OPENERS_SHORT],
+			["Rytuał Progu", "", Kind.TEST, TEST_STORY, "Rytuał Progu", ""],
+		],
+	},
 }
 
 
 static func has(id: String) -> bool:
 	return DEFS.has(id)
+
+
+## Kampania po id w kolejności ORDER (po ostatniej wraca pierwsza); nieznane id daje pierwszą.
+static func next_id(id: String) -> String:
+	return ORDER[(ORDER.find(id) + 1) % ORDER.size()]
 
 
 static func display_name(id: String) -> String:

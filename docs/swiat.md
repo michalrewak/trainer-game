@@ -254,10 +254,16 @@ zostaje wolna, żeby było widać drogę przed pojazdem.
 
 Kampania to czterotygodniowy blok treningowy opowiedziany jako pościg za Baronem Smalcem.
 
-- Trzy kampanie z prawdziwych, sprawdzonych protokołów: **Baza Pustkowi** (wytrzymałość
+- Cztery kampanie z prawdziwych, sprawdzonych protokołów: **Baza Pustkowi** (wytrzymałość
   i tempo), **Droga do Progu** (słodki punkt, nad-i-pod progiem, 2×20 na progu), **Kuźnia
-  VO2** (5×3, 4×4, 4×8 Seilera, 30/15 Rønnestada). Po trzy sesje w tygodniu, w tym lekkie
-  dni wytrzymałości.
+  VO2** (5×3, 4×4, 4×8 Seilera, 30/15 Rønnestada) i **Przełęcz Popiołu** (podjazdy i siła
+  progowa). Po trzy sesje w tygodniu, w tym lekkie dni wytrzymałości.
+- **Przełęcz Popiołu**: pościg za karawaną Barona przez góry, na szczytach burze iskrowe.
+  Słodki punkt 3×10, „wspinaczki” 4×6 i 4×8 na progu, krótkie podjazdy 6×3 na 112%, nad-i-pod
+  3×9 (2 min 95% / 1 min 105%), dni wytrzymałości i lżejszy tydzień 4. Bossowie: Taran Popiołu
+  (3×12 na 95%) i Szczyt Iskier (2×20 na 92%). Niska kadencja na podjazdach to tylko wskazówka
+  w opisie sesji – kadencja nie jest mechaniką. Sesje jadą zwykłą trasą (nie wymagają terenu
+  do odblokowania), żeby trening był zawsze dostępny.
 - Każda sesja ma wariant pełny (35–72 min) i krótki (26–40 min): te same intensywności
   i układ interwałów, mniejsza objętość. Postęp kampanii jest wspólny.
 - Sesje jedzie się po kolei; każda ma krótkie wprowadzenie Zębatki. Mapa kampanii w garażu

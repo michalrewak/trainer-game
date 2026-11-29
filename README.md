@@ -91,7 +91,12 @@ dla tego pada (inaczej pad udaje mysz).
   i pojedyncze plany. Kampania to 4 tygodnie po 3 sesje z prawdziwych protokołów:
   - **Baza Pustkowi** – wytrzymałość, tempo, pierwszy słodki punkt;
   - **Droga do Progu** – słodki punkt, nad-i-pod progiem, klasyczne 2×20 na progu;
-  - **Kuźnia VO2** – 5×3, norweskie 4×4, 4×8 Seilera, 30/15 Rønnestada.
+  - **Kuźnia VO2** – 5×3, norweskie 4×4, 4×8 Seilera, 30/15 Rønnestada;
+  - **Przełęcz Popiołu** – podjazdy i siła progowa: słodki punkt, wspinaczki 4×6 i 4×8 na progu
+    (niska kadencja tylko jako wskazówka), 6×3 na 112%, nad-i-pod 3×9, bossowie 3×12 na 95%
+    i 2×20 na 92%, lżejszy tydzień 4.
+
+  Przycisk „Sesja” w trybie kampanii przełącza kampanie po kolei (Przełęcz jest ostatnia).
 
   Sesje jedzie się po kolei (liczy się sesja dojechana do końca), każda kampania ma własny
   postęp i mapę w garażu. Każda sesja ma dwa warianty, przełączane w garażu przyciskiem
@@ -227,7 +232,7 @@ wtedy mostek z `--port 8766`, a grę z `-- --bridge-port=8766`; gra zapamięta p
 `--terrain=city`, `--all-upgrades`, `--challenge-test`, `--no-challenges`, `--raid-test`,
 `--no-raids`, `--convoy-test` (konwój po 5 s, bez zwiadów i wyzwań), `--no-convoys` (obie flagi
 działają też na starcia w treningu), `--mute`,
-`--campaign=prog:5` (sesja kampanii: baza/prog/kuznia i numer od 0; 11 = test FTP), `--campaign-short` (krótkie warianty),
+`--campaign=prog:5` (sesja kampanii: baza/prog/kuznia/przelecz i numer od 0; 11 = test FTP), `--campaign-short` (krótkie warianty),
 `--window=1920x1080` (okno zamiast pełnego ekranu, np. podgląd układu telewizora), `--trainer`,
 `--plan=res://plans/kanion_4x4.json`, `--time=cycle|day|dusk|night|storm`,
 `--render-scale=0.5` (skala obrazu 3D: 0.25–1 albo 25–100; HUD ostry; nie zapamiętywana),
