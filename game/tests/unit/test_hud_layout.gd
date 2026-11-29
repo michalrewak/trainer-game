@@ -99,6 +99,11 @@ func test_place_never_covers_head() -> void:
 	var wall := Rect2(24, 24, 1150, 1032)
 	var r3 := HudLayout.place(size, Vector2(960, 500), SCREEN, [HEAD] as Array[Rect2], [wall] as Array[Rect2])
 	assert_false(r3.intersects(HEAD), "głowa twarda nawet bez wolnego miejsca: %s" % r3)
+	# Ciasno: wybiera miejsce, które najmniej zasłania panele.
+	var big := Rect2(24, 24, 1150, 600)
+	var r4 := HudLayout.place(Vector2(600, 120), Vector2(600, 400), SCREEN, [HEAD] as Array[Rect2], [big, Rect2(24, 700, 1872, 356)] as Array[Rect2])
+	assert_false(r4.intersects(HEAD))
+	assert_true(r4.intersection(big).get_area() + r4.intersection(Rect2(24, 700, 1872, 356)).get_area() < 600.0 * 120.0 * 0.5, "zasłania mniej niż pół napisu: %s" % r4)
 
 
 func test_find_free_reports_no_room() -> void:

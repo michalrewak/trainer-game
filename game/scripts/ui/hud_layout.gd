@@ -66,10 +66,35 @@ static func place(size: Vector2, preferred: Vector2, bounds: Rect2, hard: Array[
 	var found := _search(pref, bounds, all, gap)
 	if found.size != Vector2.ZERO:
 		return found
-	found = _search(pref, bounds, hard, gap)
+	found = least_overlap(size, preferred, bounds, hard, soft)
 	if found.size != Vector2.ZERO:
 		return found
 	return pref
+
+
+## Ciasny ekran (np. HUD 130% w treningu ze starciem): siatka pozycji omijających twarde
+## przeszkody; wygrywa ta, która najmniej zasłania panele, potem najbliższa preferowanej.
+## Rect2() = nawet twardych nie da się ominąć.
+static func least_overlap(size: Vector2, preferred: Vector2, bounds: Rect2, hard: Array[Rect2], soft: Array[Rect2], step: float = 24.0) -> Rect2:
+	var best := Rect2()
+	var best_cost := INF
+	var x := bounds.position.x
+	while x <= bounds.end.x - size.x + 0.01:
+		var y := bounds.position.y
+		while y <= bounds.end.y - size.y + 0.01:
+			var c := Rect2(Vector2(x, y), size)
+			if is_free(c, hard):
+				var covered := 0.0
+				for o in soft:
+					covered += c.intersection(o).get_area()
+				var d := c.get_center() - preferred
+				var cost := covered * 4.0 + absf(d.x) + absf(d.y) * VERTICAL_COST
+				if cost < best_cost:
+					best_cost = cost
+					best = c
+			y += step
+		x += step
+	return best
 
 
 ## Wolne miejsce omijające wszystkie przeszkody albo Rect2() (pusty), gdy go brak.
