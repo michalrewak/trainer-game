@@ -245,8 +245,15 @@ func _ride(delta: float) -> void:
 	# Osada na horyzoncie: wyprawa kończy się wjazdem przez jej bramę.
 	if sim.arrival.just_sighted:
 		sfx.play("tier")
-		hud.show_message("OSADA NA HORYZONCIE\nBrama otwarta – dowieź, co masz", 3.5)
-		_say("home_sight", 2)
+		if fortress_view != null and boss.defeated:
+			hud.show_message("OSADA ZA TWIERDZĄ\nWjazd przez zdobytą bramę", 3.5)
+			_say("fortress_enter", 2)
+		elif fortress_view != null:
+			hud.show_message("OSADA NA HORYZONCIE\nTwierdza Barona stoi nadpalona", 3.5)
+			_say("fortress_standing", 2)
+		else:
+			hud.show_message("OSADA NA HORYZONCIE\nBrama otwarta – dowieź, co masz", 3.5)
+			_say("home_sight", 2)
 	_maybe_screenshot()
 	# Checkpoint co 60 s: po awarii (np. utrata GPU) złom z wyprawy nie przepada.
 	_checkpoint_t += delta
@@ -274,6 +281,8 @@ func _update_views(delta: float, power_w: float) -> void:
 	raid_view.sync(sim, delta)
 	convoy_view.sync(sim, delta)
 	settlement_view.sync(sim, delta)
+	if fortress_view != null:
+		fortress_view.sync(sim, boss, delta)
 	buggy.set_boost(sim.power_train.is_boosting())
 	var aim_at: Variant = sim.combat.aim_point()
 	var target_local: Variant = null
@@ -348,7 +357,9 @@ func _on_workout_step(index: int, step: WorkoutStep) -> void:
 	# Ciężki interwał = burza piaskowa i pole bezpieczne: tylko pedałujesz, bez klikania.
 	# Starcie na ciężkim odcinku trzyma pole bezpieczne także w krótkich oddechach serii.
 	sim.set_safe_zone(hard or _plan_safe())
-	weather.set_storm(0.85 if hard or App.time_mode() == "storm" else 0.0)
+	# W finale (szturm na twierdzę) bez burzy piaskowej: mury, pożary i dym mają być widoczne.
+	var storm_on := (hard and fortress_view == null) or App.time_mode() == "storm"
+	weather.set_storm(0.85 if storm_on else 0.0)
 	var erg_w := workout.target_w(t)
 	if autopilot != null and ramp != null:
 		# Autopilot na teście FTP "pęka" przy 135% FTP, żeby rytuał miał koniec.
@@ -386,6 +397,8 @@ func _tick_workout(delta: float, power_w: float) -> void:
 var _campaign: Dictionary = {}
 var boss := BossFight.new()
 var ramp: RampTest = null
+## Finał kampanii: twierdza Barona (FortressView); null w innych sesjach.
+var fortress_view: FortressView = null
 
 
 func _setup_campaign() -> void:
@@ -400,10 +413,21 @@ func _setup_campaign() -> void:
 				hard_s += float(b["end_s"]) - float(b["start_s"])
 			boss.setup(sim, CampaignCatalog.boss_name(str(_campaign["id"])), hard_s, blocks.size())
 			sim.combat.auto_fire = true
+			# Finał kampanii (ostatni boss): twierdza Barona na horyzoncie – tylko widok i kwestie.
+			var finale := CampaignCatalog.is_finale(str(_campaign["id"]), int(_campaign["index"]))
+			if finale:
+				fortress_view = FortressView.new()
+				add_child(fortress_view)
+				# Wjazd przez zdobytą twierdzę: bez wraków na zwalonej bramie.
+				sim.arrival.clear_before_m = FortressView.BEFORE_GATE_M + 25.0
+				fortress_view.burning_started.connect(func() -> void: _say("fortress_burning", 2))
 			boss.round_started.connect(func(index: int) -> void:
 				sfx.play("warn")
-				hud.show_message("NATARCIE %d z %d\nTrzymaj moc w widełkach – działko pali samo" % [index + 1, boss.rounds], 3.5)
-				_say("boss_round", 2))
+				if finale:
+					hud.show_message("SZTURM %d z %d\nTrzymaj moc w widełkach – działko bije w mury" % [index + 1, boss.rounds], 3.5)
+				else:
+					hud.show_message("NATARCIE %d z %d\nTrzymaj moc w widełkach – działko pali samo" % [index + 1, boss.rounds], 3.5)
+				_say("fortress_round" if finale else "boss_round", 2))
 			boss.round_ended.connect(func(_index: int) -> void:
 				if not boss.defeated:
 					_say("boss_rest", 1))
@@ -414,10 +438,19 @@ func _setup_campaign() -> void:
 				camera.shake(1.8)
 				sfx.play("boom", 0.7)
 				sfx.play("fanfare")
-				hud.show_message("%s ROZBITY!\n+%d złomu  ·  +%d paliwa  ·  +%d do załogi" % [boss.boss_name.to_upper(), BossFight.REWARD_SCRAP, BossFight.REWARD_FUEL, BossFight.REWARD_CREW], 5.0)
-				_say("boss_dead", 2))
-			hud.show_message("BOSS: %s\nKażde natarcie w widełkach zadaje obrażenia" % boss.boss_name.to_upper(), 4.0)
-			_say("boss_start", 2)
+				if finale:
+					# Ślad w logu dla przebiegów testowych: kiedy padła brama.
+					print("Twierdza Barona: brama padła w %.0f s wyprawy" % sim.expedition.elapsed_s)
+					hud.show_message("BRAMA TWIERDZY PADŁA!\n+%d złomu  ·  +%d paliwa  ·  +%d do załogi" % [BossFight.REWARD_SCRAP, BossFight.REWARD_FUEL, BossFight.REWARD_CREW], 5.0)
+				else:
+					hud.show_message("%s ROZBITY!\n+%d złomu  ·  +%d paliwa  ·  +%d do załogi" % [boss.boss_name.to_upper(), BossFight.REWARD_SCRAP, BossFight.REWARD_FUEL, BossFight.REWARD_CREW], 5.0)
+				_say("fortress_fallen" if finale else "boss_dead", 2))
+			if finale:
+				hud.show_message("FINAŁ: TWIERDZA BARONA\nKażde natarcie w widełkach to szturm na mury", 4.0)
+				_say("fortress_start", 2)
+			else:
+				hud.show_message("BOSS: %s\nKażde natarcie w widełkach zadaje obrażenia" % boss.boss_name.to_upper(), 4.0)
+				_say("boss_start", 2)
 		CampaignCatalog.Kind.TEST:
 			ramp = RampTest.new(workout.plan, App.ftp_w())
 			ramp.step_reached.connect(func(number: int, target_w: float) -> void:

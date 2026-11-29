@@ -134,8 +134,25 @@ static func session(id: String, index: int, short: bool = false) -> Dictionary:
 	return {
 		"index": index, "week": floori(index / float(SESSIONS_PER_WEEK)) + 1,
 		"title": s[4] if short else s[0], "spec": s[5] if short else s[1],
-		"kind": s[2], "story": s[3], "short": short,
+		"kind": s[2], "story": s[3], "short": short, "finale": index == finale_index(id),
 	}
+
+
+## Sesja finałowa kampanii: OSTATNI boss przed testem FTP – szturm na twierdzę Barona
+## (FortressView). Tylko otoczka: plan treningu jest taki sam jak w zwykłej walce z bossem.
+## -1, gdy kampania nie ma bossa.
+static func finale_index(id: String) -> int:
+	if not DEFS.has(id):
+		return -1
+	var sessions: Array = DEFS[id]["sessions"]
+	for i in range(sessions.size() - 1, -1, -1):
+		if int(sessions[i][2]) == Kind.BOSS:
+			return i
+	return -1
+
+
+static func is_finale(id: String, index: int) -> bool:
+	return index >= 0 and index == finale_index(id)
 
 
 ## Plan treningowy sesji (dla testu FTP – plan testu narastającego, taki sam w obu wariantach).

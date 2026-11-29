@@ -213,6 +213,37 @@ const LINES := {
 		[BARON, "Moja machina! Moi ludzie! To się nie godzi!"],
 		[SLAVE, "Wolni! Baron leży w piachu!"],
 	],
+	# --- Finał kampanii: szturm na twierdzę Barona (FortressView) ---
+	"fortress_start": [
+		[BARON, "Moja twierdza stała, zanim Żarłok zjadł prąd. I będzie stać!"],
+		[MECH, "Twierdza Barona na horyzoncie. Każde natarcie to szturm na mury."],
+		[SLAVE, "Widzisz koła na wieżach? To my w nich kręcimy. Wyciągnij nas!"],
+	],
+	"fortress_round": [
+		[MECH, "Szturm! Trzymaj widełki, działko bije w mury."],
+		[BARON, "Na mury! Smoła, kamienie, wszystko! Nie wpuścić go!"],
+		[SLAVE, "Mur się pali! Jeszcze, jeszcze!"],
+		[BARON, "Kręcić szybciej, chudzielce! Wieże mają strzelać!"],
+	],
+	"fortress_burning": [
+		[BARON, "Moja wieża! Gasić, chudzielce, GASIĆ!"],
+		[SLAVE, "Komin runął! Dozorcy uciekają z murów!"],
+		[MECH, "Pół twierdzy w ogniu. Nie zwalniaj, trzymaj równo."],
+	],
+	"fortress_fallen": [
+		[BARON, "Brama... MOJA brama! To się nie godzi!"],
+		[SLAVE, "Brama padła! Koła stoją, jesteśmy wolni!"],
+		[MECH, "Twierdza zdobyta. Dojedź trening, wjedziemy przez bramę."],
+	],
+	"fortress_enter": [
+		[SLAVE, "Wszyscy wyszli na mury! To dla ciebie, szefie!"],
+		[MECH, "Przez zdobytą twierdzę prosto do osady. Tak się wraca."],
+	],
+	"fortress_standing": [
+		[BARON, "Ha! Mury stoją. Wróć, jak urośniesz w nogach."],
+		[MECH, "Twierdza nadpalona, ale stoi. Następnym razem brama padnie."],
+		[SLAVE, "Prawie... Widziałem ogień na wieżach. Wróć po nas."],
+	],
 	"ramp_start": [
 		[PRIEST, "Cała osada patrzy. Kręć równo, stopień po stopniu."],
 	],

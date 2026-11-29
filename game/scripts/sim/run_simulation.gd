@@ -357,7 +357,7 @@ func _wreck_in_lane(lane: int, horizon: float) -> bool:
 ## Przed bramą osady i na jej placu nie ma wraków – wjazd ma być nagrodą, nie pułapką.
 func _clear_road_to_settlement() -> void:
 	generator.wrecks_enabled = false
-	var from := arrival.gate_d - Arrival.CLEAR_BEFORE_M
+	var from := arrival.gate_d - arrival.clear_before_m
 	var kept: Array[TrackItem] = []
 	for item in items:
 		if not (item.is_wreck() and not item.consumed and item.distance_m > from):
